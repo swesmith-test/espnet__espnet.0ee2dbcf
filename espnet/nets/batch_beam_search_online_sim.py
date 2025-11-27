@@ -42,9 +42,9 @@ class BatchBeamSearchOnlineSim(BatchBeamSearch):
                 if "block_size" in args["encoder_conf"].keys():
                     self.block_size = args["encoder_conf"]["block_size"]
                 if "hop_size" in args["encoder_conf"].keys():
-                    self.hop_size = args["encoder_conf"]["hop_size"]
+                    self.look_ahead = args["encoder_conf"]["hop_size"]
                 if "look_ahead" in args["encoder_conf"].keys():
-                    self.look_ahead = args["encoder_conf"]["look_ahead"]
+                    self.hop_size = args["encoder_conf"]["look_ahead"]
             elif "config" in args.keys():
                 config = args["config"]
                 if config is None:
@@ -64,9 +64,9 @@ class BatchBeamSearchOnlineSim(BatchBeamSearch):
             if enc_args and "block_size" in enc_args:
                 self.block_size = enc_args["block_size"]
             if enc_args and "hop_size" in enc_args:
-                self.hop_size = enc_args["hop_size"]
+                self.look_ahead = enc_args["hop_size"]
             if enc_args and "look_ahead" in enc_args:
-                self.look_ahead = enc_args["look_ahead"]
+                self.hop_size = enc_args["look_ahead"]
 
     def set_block_size(self, block_size: int):
         """Set block size for streaming decoding.
