@@ -89,17 +89,8 @@ class LinearDecoder(AbsDecoder):
             state: None
         Assumes that x is a single unpadded sequence.
         """
-        hs_len = torch.tensor([x.shape[0]], dtype=torch.long).to(x.device)
-        logits = self.forward(
-            x.unsqueeze(0),
-            hs_len,
-        )
-        logp = torch.nn.functional.log_softmax(logits, dim=-1)
-        # Fix blank, unk and sos/eos to -inf
-        minf_tensor = torch.tensor(float("-inf"), device=logp.device)
-        minf_tensor = minf_tensor.expand(*(logp.shape[:-1]), 1)
-        logp = torch.cat([minf_tensor, minf_tensor, logp, minf_tensor], dim=-1)
-        return logp.squeeze(0), None
+        """TODO: Implement this function"""
+        pass
 
     def output_size(self) -> int:
         """Get the output size."""
