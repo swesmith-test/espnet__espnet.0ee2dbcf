@@ -108,7 +108,7 @@ class MLMDecoder(AbsDecoder):
         """
         tgt = ys_in_pad
         # tgt_mask: (B, 1, L)
-        tgt_mask = (~make_pad_mask(ys_in_lens)[:, None, :]).to(tgt.device)
+        tgt_mask = (~make_pad_mask(hlens)[:, None, :]).to(tgt.device)
         tgt_max_len = tgt_mask.size(-1)
         # tgt_mask_tmp: (B, L, L)
         tgt_mask_tmp = tgt_mask.transpose(1, 2).repeat(1, 1, tgt_max_len)

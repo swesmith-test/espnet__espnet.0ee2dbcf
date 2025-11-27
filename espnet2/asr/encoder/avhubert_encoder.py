@@ -574,10 +574,8 @@ class AVHubertConfig:
 
 class SubModel(nn.Module):
     def __init__(self, resnet=None, input_dim=None, cfg=None):
-        super().__init__()
-        self.resnet = resnet
-        self.proj = nn.Linear(input_dim, cfg.encoder_embed_dim)
-        self.encoder = TransformerEncoder(cfg) if cfg.encoder_layers > 0 else None
+        """TODO: Implement this function"""
+        pass
 
     def forward(self, x):
         if self.resnet is not None:
