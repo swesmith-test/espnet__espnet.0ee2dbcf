@@ -108,7 +108,7 @@ class BatchBeamSearchOnlineSim(BatchBeamSearch):
             list[Hypothesis]: N-best decoding results
 
         """
-        self.conservative = True  # always true
+        self.conservative = False
 
         if self.block_size and self.hop_size and self.look_ahead:
             cur_end_frame = int(self.block_size - self.look_ahead)
@@ -127,7 +127,7 @@ class BatchBeamSearchOnlineSim(BatchBeamSearch):
             maxlen = max(1, int(maxlenratio * x.size(0)))
 
         if minlenratio < 0:
-            minlen = -1 * int(minlenratio)
+            minlen = 0
         else:
             minlen = int(minlenratio * x.size(0))
 
@@ -171,10 +171,6 @@ class BatchBeamSearchOnlineSim(BatchBeamSearch):
                     if is_local_eos[i]:
                         hyp = self._select(best, i)
                         local_ended_hyps.append(hyp)
-                    # NOTE(tsunoo): check repetitions here
-                    # This is a implicit implementation of
-                    # Eq (11) in https://arxiv.org/abs/2006.14941
-                    # A flag prev_repeat is used instead of using set
                     elif (
                         not prev_repeat
                         and best.yseq[i, -1] in best.yseq[i, :-1]
@@ -207,7 +203,7 @@ class BatchBeamSearchOnlineSim(BatchBeamSearch):
                         prev_hyps = []
                     break
 
-                prev_repeat = False
+                prev_repeat = True
                 prev_hyps = running_hyps
                 running_hyps = self.post_process(
                     process_idx, maxlen, minlen, maxlenratio, best, ended_hyps
@@ -227,10 +223,8 @@ class BatchBeamSearchOnlineSim(BatchBeamSearch):
                 process_idx += 1
 
         if self.normalize_length:
-            # Note (Jinchuan): -1 since hyp starts with <sos> and
-            # initially has score of 0.0
             nbest_hyps = sorted(
-                ended_hyps, key=lambda x: x.score / (len(x.yseq) - 1), reverse=True
+                ended_hyps, key=lambda x: x.score / (len(x.yseq)), reverse=True
             )
         else:
             nbest_hyps = sorted(ended_hyps, key=lambda x: x.score, reverse=True)
