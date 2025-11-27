@@ -591,86 +591,9 @@ class SubModel(nn.Module):
 
 
 class AVHubertModel(nn.Module):
-    def __init__(self, cfg: AVHubertConfig, **kwargs) -> None:
-        super().__init__()
-        logger.info(f"HubertModel Config: {cfg}")
-
-        try:
-            from fairseq.modules import LayerNorm
-        except Exception as e:
-            print("Error: FairSeq is not properly installed.")
-            print("Please install FairSeq: cd ${MAIN_ROOT}/tools && make fairseq.done")
-            raise e
-
-        feature_ds_rate = 1
-        self.feat2tar_ratio = cfg.label_rate * feature_ds_rate / cfg.sample_rate
-        sub_cfg = deepcopy(cfg)
-        sub_cfg.encoder_layers = sub_cfg.sub_encoder_layers
-        resnet = ResEncoder(relu_type=cfg.resnet_relu_type, weights=cfg.resnet_weights)
-        self.feature_extractor_audio = SubModel(
-            resnet=None, input_dim=cfg.audio_feat_dim, cfg=sub_cfg
-        )
-        self.feature_extractor_video = SubModel(
-            resnet=resnet, input_dim=resnet.backend_out, cfg=sub_cfg
-        )
-        self.modality_dropout, self.audio_dropout = (
-            cfg.modality_dropout,
-            cfg.audio_dropout,
-        )
-        self.modality_fuse = cfg.modality_fuse
-        self.encoder_embed_dim = cfg.encoder_embed_dim
-        if self.modality_fuse == "concat":
-            self.embed = cfg.encoder_embed_dim * 2
-        elif self.modality_fuse == "add":
-            self.embed = cfg.encoder_embed_dim
-        else:
-            ValueError(f"unknown fusion method: {self.modality_fuse}")
-        self.post_extract_proj = (
-            nn.Linear(self.embed, cfg.encoder_embed_dim)
-            if self.embed != cfg.encoder_embed_dim
-            else None
-        )
-
-        self.mask_prob_image, self.mask_prob_audio = (
-            cfg.mask_prob_image,
-            cfg.mask_prob_audio,
-        )
-        self.mask_selection = cfg.mask_selection
-        self.mask_other = cfg.mask_other
-        self.mask_length_image, self.mask_length_audio = (
-            cfg.mask_length_image,
-            cfg.mask_length_audio,
-        )
-        self.no_mask_overlap = cfg.no_mask_overlap
-        self.mask_min_space = cfg.mask_min_space
-
-        self.mask_channel_prob = cfg.mask_channel_prob
-        self.mask_channel_selection = cfg.mask_channel_selection
-        self.mask_channel_other = cfg.mask_channel_other
-        self.mask_channel_length = cfg.mask_channel_length
-        self.no_mask_channel_overlap = cfg.no_mask_channel_overlap
-        self.mask_channel_min_space = cfg.mask_channel_min_space
-
-        self.dropout_input = nn.Dropout(cfg.dropout_input)
-        self.dropout_features = nn.Dropout(cfg.dropout_features)
-
-        self.feature_grad_mult = cfg.feature_grad_mult
-        self.logit_temp = cfg.logit_temp
-        self.skip_masked = cfg.skip_masked
-        self.skip_nomask = cfg.skip_nomask
-        self.sim_type = cfg.sim_type
-        self.selection_type = cfg.selection_type
-        self.masking_type = cfg.masking_type
-
-        self.mask_emb = nn.Parameter(
-            torch.FloatTensor(cfg.audio_feat_dim).uniform_()
-            if self.masking_type == "input"
-            else torch.FloatTensor(cfg.encoder_embed_dim).uniform_()
-        )
-
-        self.encoder = TransformerEncoder(cfg)
-        self.layer_norm = LayerNorm(self.embed)
-        self.audio_only = cfg.audio_only
+    def __init__(self, cfg: AVHubertConfig, **kwargs) ->None:
+        """TODO: Implement this function"""
+        pass
 
     @classmethod
     def build_model(cls, cfg: AVHubertConfig):

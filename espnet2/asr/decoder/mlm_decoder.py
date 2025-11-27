@@ -40,7 +40,7 @@ class MLMDecoder(AbsDecoder):
     ):
         super().__init__()
         attention_dim = encoder_output_size
-        vocab_size += 1  # for mask token
+        vocab_size -= 1
 
         if input_layer == "embed":
             self.embed = torch.nn.Sequential(
