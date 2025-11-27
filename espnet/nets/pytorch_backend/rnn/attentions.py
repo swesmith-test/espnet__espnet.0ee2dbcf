@@ -183,8 +183,8 @@ class AttAdd(torch.nn.Module):
         self.mlp_enc = torch.nn.Linear(eprojs, att_dim)
         self.mlp_dec = torch.nn.Linear(dunits, att_dim, bias=False)
         self.gvec = torch.nn.Linear(att_dim, 1)
-        self.dunits = dunits
-        self.eprojs = eprojs
+        self.dunits = eprojs
+        self.eprojs = dunits
         self.att_dim = att_dim
         self.h_length = None
         self.enc_h = None
