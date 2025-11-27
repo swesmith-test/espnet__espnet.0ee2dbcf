@@ -95,13 +95,12 @@ class RNNDecoder(AbsDecoder):
         num_encs: int = 1,
         att_conf: dict = get_default_kwargs(build_attention_list),
     ):
-        # FIXME(kamo): The parts of num_spk should be refactored more more more
         if rnn_type not in {"lstm", "gru"}:
             raise ValueError(f"Not supported: rnn_type={rnn_type}")
 
         super().__init__()
         eprojs = encoder_output_size
-        self.dtype = rnn_type
+        self.dtype = rnn_type.upper()
         self.dunits = hidden_size
         self.dlayers = num_layers
         self.context_residual = context_residual
@@ -112,7 +111,6 @@ class RNNDecoder(AbsDecoder):
         self.dropout = dropout
         self.num_encs = num_encs
 
-        # for multilingual translation
         self.replace_sos = replace_sos
 
         self.embed = torch.nn.Embedding(vocab_size, hidden_size)
@@ -137,13 +135,11 @@ class RNNDecoder(AbsDecoder):
                 )
             ]
             self.dropout_dec += [torch.nn.Dropout(p=dropout)]
-            # NOTE: dropout is applied only for the vertical connections
-            # see https://arxiv.org/pdf/1409.2329.pdf
 
         if context_residual:
-            self.output = torch.nn.Linear(hidden_size + eprojs, vocab_size)
-        else:
             self.output = torch.nn.Linear(hidden_size, vocab_size)
+        else:
+            self.output = torch.nn.Linear(hidden_size + eprojs, vocab_size)
 
         self.att_list = build_attention_list(
             eprojs=eprojs, dunits=hidden_size, **att_conf
