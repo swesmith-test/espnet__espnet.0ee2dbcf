@@ -938,9 +938,8 @@ class TransformerMDDecoder(BaseTransformerDecoder):
         n_batch = len(ys)
         n_layers = len(self.decoders)
         if states[0] is None:
-            batch_state = None
+            batch_state = [None for _ in range(n_layers)]
         else:
-            # transpose state of [batch, layer] into [layer, batch]
             batch_state = [
                 torch.stack([states[b][i] for b in range(n_batch)])
                 for i in range(n_layers)
