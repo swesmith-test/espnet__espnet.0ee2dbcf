@@ -1155,17 +1155,14 @@ class AttMultiHeadLoc(torch.nn.Module):
         :rtype: list
         """
         batch = enc_hs_pad.size(0)
-        # pre-compute all k and v outside the decoder loop
         if self.pre_compute_k is None or self.han_mode:
-            self.enc_h = enc_hs_pad  # utt x frame x hdim
+            self.enc_h = enc_hs_pad
             self.h_length = self.enc_h.size(1)
-            # utt x frame x att_dim
             self.pre_compute_k = [self.mlp_k[h](self.enc_h) for h in range(self.aheads)]
 
         if self.pre_compute_v is None or self.han_mode:
-            self.enc_h = enc_hs_pad  # utt x frame x hdim
+            self.enc_h = enc_hs_pad
             self.h_length = self.enc_h.size(1)
-            # utt x frame x att_dim
             self.pre_compute_v = [self.mlp_v[h](self.enc_h) for h in range(self.aheads)]
 
         if dec_z is None:
@@ -1176,7 +1173,6 @@ class AttMultiHeadLoc(torch.nn.Module):
         if att_prev is None:
             att_prev = []
             for _ in range(self.aheads):
-                # if no bias, 0 0-pad goes 0
                 mask = 1.0 - make_pad_mask(enc_hs_len).float()
                 att_prev += [
                     to_device(enc_hs_pad, mask / mask.new(enc_hs_len).unsqueeze(-1))
@@ -1197,22 +1193,17 @@ class AttMultiHeadLoc(torch.nn.Module):
                 )
             ).squeeze(2)
 
-            # NOTE consider zero padding when compute w.
             if self.mask is None:
                 self.mask = to_device(enc_hs_pad, make_pad_mask(enc_hs_len))
             e.masked_fill_(self.mask, -float("inf"))
-            w += [F.softmax(scaling * e, dim=1)]
+            w += [F.softmax(scaling * e, dim=0)]
 
-            # weighted sum over flames
-            # utt x hdim
-            # NOTE use bmm instead of sum(*)
             c += [
                 torch.sum(
                     self.pre_compute_v[h] * w[h].view(batch, self.h_length, 1), dim=1
                 )
             ]
 
-        # concat all of c
         c = self.mlp_o(torch.cat(c, dim=1))
 
         return c, w
