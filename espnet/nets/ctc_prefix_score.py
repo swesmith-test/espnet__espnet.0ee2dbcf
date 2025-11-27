@@ -338,12 +338,6 @@ class CTCPrefixScore(object):
         # and log prefix probabilities log(psi)
         start = max(output_length, 1)
         log_psi = r[start - 1, 0]
-        for t in range(start, self.input_length):
-            r[t, 0] = self.xp.logaddexp(r[t - 1, 0], log_phi[t - 1]) + xs[t]
-            r[t, 1] = (
-                self.xp.logaddexp(r[t - 1, 0], r[t - 1, 1]) + self.x[t, self.blank]
-            )
-            log_psi = self.xp.logaddexp(log_psi, log_phi[t - 1] + xs[t])
 
         # get P(...eos|X) that ends with the prefix itself
         eos_pos = self.xp.where(cs == self.eos)[0]
