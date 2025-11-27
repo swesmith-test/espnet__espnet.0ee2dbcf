@@ -264,7 +264,6 @@ class AttLoc(torch.nn.Module):
     def __init__(
         self, eprojs, dunits, att_dim, aconv_chans, aconv_filts, han_mode=False
     ):
-        """Initialize AttLoc."""
         super(AttLoc, self).__init__()
         self.mlp_enc = torch.nn.Linear(eprojs, att_dim)
         self.mlp_dec = torch.nn.Linear(dunits, att_dim, bias=False)
@@ -288,7 +287,6 @@ class AttLoc(torch.nn.Module):
         self.han_mode = han_mode
 
     def reset(self):
-        """Reset states."""
         self.h_length = None
         self.enc_h = None
         self.pre_compute_enc_h = None
@@ -305,29 +303,10 @@ class AttLoc(torch.nn.Module):
         backward_window=1,
         forward_window=3,
     ):
-        """Calculate AttLoc forward propagation.
-
-        :param torch.Tensor enc_hs_pad: padded encoder hidden state (B x T_max x D_enc)
-        :param list enc_hs_len: padded encoder hidden state length (B)
-        :param torch.Tensor dec_z: decoder hidden state (B x D_dec)
-        :param torch.Tensor att_prev: previous attention weight (B x T_max)
-        :param float scaling: scaling parameter before applying softmax
-        :param torch.Tensor forward_window:
-            forward window size when constraining attention
-        :param int last_attended_idx: index of the inputs of the last attended
-        :param int backward_window: backward window size in attention constraint
-        :param int forward_window: forward window size in attetion constraint
-        :return: attention weighted encoder state (B, D_enc)
-        :rtype: torch.Tensor
-        :return: previous attention weights (B x T_max)
-        :rtype: torch.Tensor
-        """
         batch = len(enc_hs_pad)
-        # pre-compute all h outside the decoder loop
         if self.pre_compute_enc_h is None or self.han_mode:
-            self.enc_h = enc_hs_pad  # utt x frame x hdim
+            self.enc_h = enc_hs_pad
             self.h_length = self.enc_h.size(1)
-            # utt x frame x att_dim
             self.pre_compute_enc_h = self.mlp_enc(self.enc_h)
 
         if dec_z is None:
@@ -335,46 +314,33 @@ class AttLoc(torch.nn.Module):
         else:
             dec_z = dec_z.view(batch, self.dunits)
 
-        # initialize attention weight with uniform dist.
         if att_prev is None:
-            # if no bias, 0 0-pad goes 0
             att_prev = 1.0 - make_pad_mask(enc_hs_len).to(
                 device=dec_z.device, dtype=dec_z.dtype
             )
             att_prev = att_prev / att_prev.new(enc_hs_len).unsqueeze(-1)
 
-        # att_prev: utt x frame -> utt x 1 x 1 x frame
-        # -> utt x att_conv_chans x 1 x frame
         att_conv = self.loc_conv(att_prev.view(batch, 1, 1, self.h_length))
-        # att_conv: utt x att_conv_chans x 1 x frame -> utt x frame x att_conv_chans
         att_conv = att_conv.squeeze(2).transpose(1, 2)
-        # att_conv: utt x frame x att_conv_chans -> utt x frame x att_dim
         att_conv = self.mlp_att(att_conv)
 
-        # dec_z_tiled: utt x frame x att_dim
         dec_z_tiled = self.mlp_dec(dec_z).view(batch, 1, self.att_dim)
 
-        # dot with gvec
-        # utt x frame x att_dim -> utt x frame
         e = self.gvec(
             torch.tanh(att_conv + self.pre_compute_enc_h + dec_z_tiled)
         ).squeeze(2)
 
-        # NOTE: consider zero padding when compute w.
         if self.mask is None:
             self.mask = to_device(enc_hs_pad, make_pad_mask(enc_hs_len))
         e.masked_fill_(self.mask, -float("inf"))
 
-        # apply monotonic attention constraint (mainly for TTS)
         if last_attended_idx is not None:
             e = _apply_attention_constraint(
                 e, last_attended_idx, backward_window, forward_window
             )
 
-        w = F.softmax(scaling * e, dim=1)
+        w = F.softmax(scaling * e, dim=0)
 
-        # weighted sum over flames
-        # utt x hdim
         c = torch.sum(self.enc_h * w.view(batch, self.h_length, 1), dim=1)
 
         return c, w
