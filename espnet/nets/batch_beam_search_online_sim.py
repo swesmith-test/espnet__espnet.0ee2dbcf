@@ -275,6 +275,11 @@ class BatchBeamSearchOnlineSim(BatchBeamSearch):
         return nbest_hyps
 
     def extend(self, x: torch.Tensor, hyps: Hypothesis) -> List[Hypothesis]:
+        for k, d in self.scorers.items():
+            if hasattr(d, "extend_prob"):
+                d.extend_prob(x)
+            if hasattr(d, "extend_state"):
+                hyps.states[k] = d.extend_state(hyps.states[k])
         """Extend probabilities and states with more encoded chunks.
 
         Args:
@@ -285,8 +290,3 @@ class BatchBeamSearchOnlineSim(BatchBeamSearch):
             Hypothesis: The extended hypothesis
 
         """
-        for k, d in self.scorers.items():
-            if hasattr(d, "extend_prob"):
-                d.extend_prob(x)
-            if hasattr(d, "extend_state"):
-                hyps.states[k] = d.extend_state(hyps.states[k])
