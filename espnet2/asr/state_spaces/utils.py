@@ -39,16 +39,8 @@ def to_list(x, recursive=False):
 
     Special case: If non-recursive and not a list, wrap in list
     """
-    if is_list(x):
-        if recursive:
-            return [to_list(_x) for _x in x]
-        else:
-            return list(x)
-    else:
-        if recursive:
-            return x
-        else:
-            return [x]
+    """TODO: Implement this function"""
+    pass
 
 
 def extract_attrs_from_obj(obj, *attrs):

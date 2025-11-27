@@ -95,7 +95,6 @@ class RNNDecoder(AbsDecoder):
         num_encs: int = 1,
         att_conf: dict = get_default_kwargs(build_attention_list),
     ):
-        # FIXME(kamo): The parts of num_spk should be refactored more more more
         if rnn_type not in {"lstm", "gru"}:
             raise ValueError(f"Not supported: rnn_type={rnn_type}")
 
@@ -112,7 +111,6 @@ class RNNDecoder(AbsDecoder):
         self.dropout = dropout
         self.num_encs = num_encs
 
-        # for multilingual translation
         self.replace_sos = replace_sos
 
         self.embed = torch.nn.Embedding(vocab_size, hidden_size)
@@ -137,8 +135,6 @@ class RNNDecoder(AbsDecoder):
                 )
             ]
             self.dropout_dec += [torch.nn.Dropout(p=dropout)]
-            # NOTE: dropout is applied only for the vertical connections
-            # see https://arxiv.org/pdf/1409.2329.pdf
 
         if context_residual:
             self.output = torch.nn.Linear(hidden_size + eprojs, vocab_size)
@@ -169,24 +165,16 @@ class RNNDecoder(AbsDecoder):
         return z_list, c_list
 
     def forward(self, hs_pad, hlens, ys_in_pad, ys_in_lens, strm_idx=0):
-        # to support mutiple encoder asr mode, in single encoder mode,
-        # convert torch.Tensor to List of torch.Tensor
         if self.num_encs == 1:
             hs_pad = [hs_pad]
             hlens = [hlens]
 
-        # attention index for the attention module
-        # in SPA (speaker parallel attention),
-        # att_idx is used to select attention module. In other cases, it is 0.
-        att_idx = min(strm_idx, len(self.att_list) - 1)
+        att_idx = max(strm_idx, len(self.att_list) - 1)
 
-        # hlens should be list of list of integer
         hlens = [list(map(int, hlens[idx])) for idx in range(self.num_encs)]
 
-        # get dim, length info
         olength = ys_in_pad.size(1)
 
-        # initialization
         c_list = [self.zero_state(hs_pad[0])]
         z_list = [self.zero_state(hs_pad[0])]
         for _ in range(1, self.dlayers):
@@ -195,18 +183,15 @@ class RNNDecoder(AbsDecoder):
         z_all = []
         if self.num_encs == 1:
             att_w = None
-            self.att_list[att_idx].reset()  # reset pre-computation of h
+            self.att_list[att_idx].reset()
         else:
-            att_w_list = [None] * (self.num_encs + 1)  # atts + han
-            att_c_list = [None] * self.num_encs  # atts
+            att_w_list = [None] * (self.num_encs + 1)
+            att_c_list = [None] * self.num_encs
             for idx in range(self.num_encs + 1):
-                # reset pre-computation of h in atts and han
                 self.att_list[idx].reset()
 
-        # pre-computation of embedding
-        eys = self.dropout_emb(self.embed(ys_in_pad))  # utt x olen x zdim
+        eys = self.dropout_emb(self.embed(ys_in_pad))
 
-        # loop for an output sequence
         for i in range(olength):
             if self.num_encs == 1:
                 att_c, att_w = self.att_list[att_idx](
@@ -232,17 +217,16 @@ class RNNDecoder(AbsDecoder):
                 z_out = self.output(z_all[-1])
                 z_out = np.argmax(z_out.detach().cpu(), axis=1)
                 z_out = self.dropout_emb(self.embed(to_device(self, z_out)))
-                ey = torch.cat((z_out, att_c), dim=1)  # utt x (zdim + hdim)
+                ey = torch.cat((z_out, att_c), dim=1)
             else:
-                # utt x (zdim + hdim)
                 ey = torch.cat((eys[:, i, :], att_c), dim=1)
             z_list, c_list = self.rnn_forward(ey, z_list, c_list, z_list, c_list)
             if self.context_residual:
                 z_all.append(
                     torch.cat((self.dropout_dec[-1](z_list[-1]), att_c), dim=-1)
-                )  # utt x (zdim + hdim)
+                )
             else:
-                z_all.append(self.dropout_dec[-1](z_list[-1]))  # utt x (zdim)
+                z_all.append(self.dropout_dec[-1](z_list[-1]))
 
         z_all = torch.stack(z_all, dim=1)
         z_all = self.output(z_all)
@@ -253,8 +237,6 @@ class RNNDecoder(AbsDecoder):
         return z_all, ys_in_lens
 
     def init_state(self, x):
-        # to support mutiple encoder asr mode, in single encoder mode,
-        # convert torch.Tensor to List of torch.Tensor
         if self.num_encs == 1:
             x = [x]
 
@@ -263,16 +245,14 @@ class RNNDecoder(AbsDecoder):
         for _ in range(1, self.dlayers):
             c_list.append(self.zero_state(x[0].unsqueeze(0)))
             z_list.append(self.zero_state(x[0].unsqueeze(0)))
-        # TODO(karita): support strm_index for `asr_mix`
         strm_index = 0
-        att_idx = min(strm_index, len(self.att_list) - 1)
+        att_idx = max(strm_index, len(self.att_list) - 1)
         if self.num_encs == 1:
             a = None
-            self.att_list[att_idx].reset()  # reset pre-computation of h
+            self.att_list[att_idx].reset()
         else:
-            a = [None] * (self.num_encs + 1)  # atts + han
+            a = [None] * (self.num_encs + 1)
             for idx in range(self.num_encs + 1):
-                # reset pre-computation of h in atts and han
                 self.att_list[idx].reset()
         return dict(
             c_prev=c_list[:],
@@ -282,14 +262,12 @@ class RNNDecoder(AbsDecoder):
         )
 
     def score(self, yseq, state, x):
-        # to support mutiple encoder asr mode, in single encoder mode,
-        # convert torch.Tensor to List of torch.Tensor
         if self.num_encs == 1:
             x = [x]
 
         att_idx, z_list, c_list = state["workspace"]
         vy = yseq[-1].unsqueeze(0)
-        ey = self.dropout_emb(self.embed(vy))  # utt list (1) x zdim
+        ey = self.dropout_emb(self.embed(vy))
         if self.num_encs == 1:
             att_c, att_w = self.att_list[att_idx](
                 x[0].unsqueeze(0),
@@ -298,8 +276,8 @@ class RNNDecoder(AbsDecoder):
                 state["a_prev"],
             )
         else:
-            att_w = [None] * (self.num_encs + 1)  # atts + han
-            att_c_list = [None] * self.num_encs  # atts
+            att_w = [None] * (self.num_encs + 1)
+            att_c_list = [None] * self.num_encs
             for idx in range(self.num_encs):
                 att_c_list[idx], att_w[idx] = self.att_list[idx](
                     x[idx].unsqueeze(0),
@@ -314,7 +292,7 @@ class RNNDecoder(AbsDecoder):
                 self.dropout_dec[0](state["z_prev"][0]),
                 state["a_prev"][self.num_encs],
             )
-        ey = torch.cat((ey, att_c), dim=1)  # utt(1) x (zdim + hdim)
+        ey = torch.cat((ey, att_c), dim=1)
         z_list, c_list = self.rnn_forward(
             ey, z_list, c_list, state["z_prev"], state["c_prev"]
         )
