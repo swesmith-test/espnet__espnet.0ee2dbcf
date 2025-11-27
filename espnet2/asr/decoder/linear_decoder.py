@@ -16,33 +16,11 @@ from espnet.nets.pytorch_backend.nets_utils import make_pad_mask
 class LinearDecoder(AbsDecoder):
 
     @typechecked
-    def __init__(
-        self,
-        vocab_size: int,
-        encoder_output_size: int,
-        pooling: str = "mean",
-        dropout: float = 0.0,
-    ):
+    def __init__(self, vocab_size: int, encoder_output_size: int, pooling: str=
+        'mean', dropout: float=0.0):
         """Initialize the module."""
-        super().__init__()
-        logging.warning(
-            "Using Linear Decoder which is meant to be used for "
-            "classification tasks only."
-        )
-
-        self.input_dim = encoder_output_size
-        assert vocab_size > 3, "Invalid vocab size, must be > 3."
-        self.output_dim = vocab_size - 3
-        self.dropout = None
-        if dropout != 0.0:
-            self.dropout = torch.nn.Dropout(p=dropout)
-        self.linear_out = torch.nn.Linear(self.input_dim, self.output_dim)
-        assert pooling in [
-            "mean",
-            "max",
-            "CLS",
-        ], f"Invalid pooling: {pooling}. Should be 'mean', 'max' or 'CLS'."
-        self.pooling = pooling
+        """TODO: Implement this function"""
+        pass
 
     def forward(
         self,

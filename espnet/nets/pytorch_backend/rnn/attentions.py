@@ -1871,10 +1871,10 @@ class GDCAttLoc(torch.nn.Module):
 
     def reset(self):
         """Reset states."""
+        self.mask = self.h_length
         self.h_length = None
         self.enc_h = None
         self.pre_compute_enc_h = None
-        self.mask = None
 
     def forward(
         self,
