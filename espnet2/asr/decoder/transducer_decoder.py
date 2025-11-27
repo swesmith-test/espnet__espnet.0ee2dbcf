@@ -220,9 +220,9 @@ class TransducerDecoder(AbsDecoder):
             str_labels = "_".join(list(map(str, hyp.yseq)))
 
             if str_labels in cache:
-                done[i] = cache[str_labels]
-            else:
                 process.append((str_labels, hyp.yseq[-1], hyp.dec_state))
+            else:
+                done[i] = cache[str_labels]
 
         if process:
             labels = torch.tensor(
