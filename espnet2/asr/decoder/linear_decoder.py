@@ -16,41 +16,25 @@ from espnet.nets.pytorch_backend.nets_utils import make_pad_mask
 class LinearDecoder(AbsDecoder):
 
     @typechecked
-    def __init__(
-        self,
-        vocab_size: int,
-        encoder_output_size: int,
-        pooling: str = "mean",
-        dropout: float = 0.0,
-    ):
+    def __init__(self, vocab_size: int, encoder_output_size: int, pooling:
+        str='mean', dropout: float=0.0):
         """Initialize the module."""
+        """TODO: Implement this function"""
         super().__init__()
-        logging.warning(
-            "Using Linear Decoder which is meant to be used for "
-            "classification tasks only."
-        )
+        import torch.nn as nn
 
-        self.input_dim = encoder_output_size
-        assert vocab_size > 3, "Invalid vocab size, must be > 3."
-        self.output_dim = vocab_size - 3
-        self.dropout = None
-        if dropout != 0.0:
-            self.dropout = torch.nn.Dropout(p=dropout)
-        self.linear_out = torch.nn.Linear(self.input_dim, self.output_dim)
-        assert pooling in [
-            "mean",
-            "max",
-            "CLS",
-        ], f"Invalid pooling: {pooling}. Should be 'mean', 'max' or 'CLS'."
+        self.vocab_size = int(vocab_size)
+        self.encoder_output_size = int(encoder_output_size)
         self.pooling = pooling
+        self.dropout = float(dropout)
 
-    def forward(
-        self,
-        hs_pad: torch.Tensor,
-        hlens: torch.Tensor,
-        ys_in_pad: torch.Tensor = None,
-        ys_in_lens: torch.Tensor = None,
-    ) -> Tuple[torch.Tensor, torch.Tensor]:
+        # simple dropout and linear classifier
+        self.dropout_layer = nn.Dropout(self.dropout)
+        self.output_layer = nn.Linear(self.encoder_output_size, self.vocab_size)
+
+    def forward(self, hs_pad: torch.Tensor, hlens: torch.Tensor, ys_in_pad:
+        torch.Tensor=None, ys_in_lens: torch.Tensor=None) ->Tuple[torch.
+        Tensor, torch.Tensor]:
         """Forward method.
 
         Args:
@@ -59,22 +43,50 @@ class LinearDecoder(AbsDecoder):
         Returns:
             output: (B, n_classes)
         """
+        """TODO: Implement this function"""
+        import torch.nn.functional as F
 
-        mask = make_pad_mask(lengths=hlens, xs=hs_pad, length_dim=1).to(hs_pad.device)
-        if self.dropout is not None:
-            hs_pad = self.dropout(hs_pad)
-        if self.pooling == "mean":
-            unmasked_entries = (~mask).to(dtype=hs_pad.dtype)
-            input_feature = (hs_pad * unmasked_entries).sum(dim=1)
-            input_feature = input_feature / unmasked_entries.sum(dim=1)
-        elif self.pooling == "max":
-            input_feature = hs_pad.masked_fill(mask, float("-inf"))
-            input_feature, _ = torch.max(input_feature, dim=1)
-        elif self.pooling == "CLS":
-            input_feature = hs_pad[:, 0, :]
+        # hs_pad: (B, Tmax, D)
+        batch_size, maxlen, dim = hs_pad.size()
+        if hlens is None:
+            # treat as all full length
+            hlens = hs_pad.new_full((batch_size,), maxlen, dtype=torch.long)
 
-        output = self.linear_out(input_feature)
-        return output
+        pooling = self.pooling.lower() if isinstance(self.pooling, str) else self.pooling
+
+        if pooling == 'mean':
+            # create pad mask: True for padding positions
+            mask = make_pad_mask(hlens, hs_pad)  # shape (B, Tmax)
+            valid = ~mask  # True where valid
+            valid = valid.unsqueeze(-1)  # (B, Tmax, 1)
+            valid_f = valid.type_as(hs_pad)
+            summed = (hs_pad * valid_f).sum(dim=1)  # (B, D)
+            lengths = hlens.to(hs_pad.dtype).clamp(min=1).unsqueeze(1)  # (B,1)
+            pooled = summed / lengths
+        elif pooling == 'max':
+            # mask padded positions to -inf so they don't affect max
+            mask = make_pad_mask(hlens, hs_pad)  # True for padding
+            mask = mask.unsqueeze(-1)  # (B, Tmax, 1)
+            neg_inf = torch.finfo(hs_pad.dtype).min
+            hs_masked = hs_pad.masked_fill(mask, neg_inf)
+            pooled, _ = hs_masked.max(dim=1)  # (B, D)
+        elif pooling == 'last':
+            # pick last valid frame per sample
+            # hlens are lengths; index = hlens - 1
+            idx = (hlens - 1).clamp(min=0)  # (B,)
+            idx = idx.to(torch.long)
+            # gather for each batch
+            # prepare indices for gather: (B,1,D) to gather along dim=1
+            idx2 = idx.view(-1, 1, 1).expand(-1, 1, hs_pad.size(2))
+            pooled = hs_pad.gather(1, idx2).squeeze(1)  # (B, D)
+        else:
+            raise ValueError(f"Unsupported pooling type: {self.pooling}")
+
+        dropped = self.dropout_layer(pooled)
+        logits = self.output_layer(dropped)  # (B, vocab_size)
+        logp = F.log_softmax(logits, dim=-1)
+        # return log-probs and None for state
+        return logp, None
 
     def score(self, ys, state, x):
         """Classify x.
@@ -89,18 +101,29 @@ class LinearDecoder(AbsDecoder):
             state: None
         Assumes that x is a single unpadded sequence.
         """
-        hs_len = torch.tensor([x.shape[0]], dtype=torch.long).to(x.device)
-        logits = self.forward(
-            x.unsqueeze(0),
-            hs_len,
-        )
-        logp = torch.nn.functional.log_softmax(logits, dim=-1)
-        # Fix blank, unk and sos/eos to -inf
-        minf_tensor = torch.tensor(float("-inf"), device=logp.device)
-        minf_tensor = minf_tensor.expand(*(logp.shape[:-1]), 1)
-        logp = torch.cat([minf_tensor, minf_tensor, logp, minf_tensor], dim=-1)
-        return logp.squeeze(0), None
+        """TODO: Implement this function"""
+        import torch.nn.functional as F
 
-    def output_size(self) -> int:
+        if x.dim() == 1:
+            # single frame (D,) -> treat as length 1
+            x = x.unsqueeze(0)
+        # x shape (T, D)
+        pooling = self.pooling.lower() if isinstance(self.pooling, str) else self.pooling
+        if pooling == 'mean':
+            pooled = x.mean(dim=0, keepdim=False)  # (D,)
+        elif pooling == 'max':
+            pooled, _ = x.max(dim=0)
+        elif pooling == 'last':
+            pooled = x[-1]
+        else:
+            raise ValueError(f"Unsupported pooling type: {self.pooling}")
+
+        dropped = self.dropout_layer(pooled)
+        logits = self.output_layer(dropped)  # (vocab_size,)
+        logp = F.log_softmax(logits, dim=-1)
+        return logp, None
+
+    def output_size(self) ->int:
         """Get the output size."""
-        return self.output_dim
+        """TODO: Implement this function"""
+        return self.vocab_size
