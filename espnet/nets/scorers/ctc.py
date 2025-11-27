@@ -19,8 +19,11 @@ class CTCPrefixScorer(BatchPartialScorerInterface):
             eos (int): The end-of-sequence id.
 
         """
+        """TODO: Implement this function"""
+        super().__init__()
         self.ctc = ctc
         self.eos = eos
+        # Will be set to an instance of CTCPrefixScore or CTCPrefixScoreTH
         self.impl = None
 
     def init_state(self, x: torch.Tensor):
