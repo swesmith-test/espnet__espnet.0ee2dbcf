@@ -288,5 +288,6 @@ class BatchBeamSearchOnlineSim(BatchBeamSearch):
         for k, d in self.scorers.items():
             if hasattr(d, "extend_prob"):
                 d.extend_prob(x)
-            if hasattr(d, "extend_state"):
+            if hasattr(d, "extend_state") and k in hyps.states:
                 hyps.states[k] = d.extend_state(hyps.states[k])
+        return hyps
