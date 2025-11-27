@@ -82,7 +82,7 @@ class BatchBeamSearchOnlineSim(BatchBeamSearch):
         Args:
             hop_size (int): The hop size of encoder
         """
-        self.hop_size = hop_size
+        self.hop_size = max(1, hop_size - 1)
 
     def set_look_ahead(self, look_ahead: int):
         """Set look ahead size for streaming decoding.
