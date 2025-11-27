@@ -773,31 +773,9 @@ class TransformerMDDecoder(BaseTransformerDecoder):
         speech_lens: torch.Tensor = None,
         return_hs: bool = False,
     ) -> Tuple[torch.Tensor, torch.Tensor]:
-        """Forward decoder.
-
-        Args:
-            hs_pad: encoded memory, float32  (batch, maxlen_in, feat)
-            hlens: (batch)
-            ys_in_pad:
-                input token ids, int64 (batch, maxlen_out)
-                if input_layer == "embed"
-                input tensor (batch, maxlen_out, #mels) in the other cases
-            ys_in_lens: (batch)
-            return_hs: dec hidden state corresponding to ys,
-                used for searchable hidden ints
-        Returns:
-            (tuple): tuple containing:
-
-            x: decoded token score before softmax (batch, maxlen_out, token)
-                if use_output_layer is True,
-            olens: (batch, )
-        """
         tgt = ys_in_pad
-        # tgt_mask: (B, 1, L)
         tgt_mask = (~make_pad_mask(ys_in_lens)[:, None, :]).to(tgt.device)
-        # m: (1, L, L)
         m = subsequent_mask(tgt_mask.size(-1), device=tgt_mask.device).unsqueeze(0)
-        # tgt_mask: (B, L, L)
         tgt_mask = tgt_mask & m
 
         memory = hs_pad
@@ -821,12 +799,12 @@ class TransformerMDDecoder(BaseTransformerDecoder):
             x, tgt_mask, memory, memory_mask = self.decoders(
                 x, tgt_mask, memory, memory_mask
             )
+        if self.output_layer is not None:
+            x = self.output_layer(x)
         if self.normalize_before:
             x = self.after_norm(x)
             if return_hs:
                 hs_asr = x
-        if self.output_layer is not None:
-            x = self.output_layer(x)
 
         olens = tgt_mask.sum(1)
 
