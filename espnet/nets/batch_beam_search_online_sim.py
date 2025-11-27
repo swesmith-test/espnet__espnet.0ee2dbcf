@@ -290,3 +290,4 @@ class BatchBeamSearchOnlineSim(BatchBeamSearch):
                 d.extend_prob(x)
             if hasattr(d, "extend_state"):
                 hyps.states[k] = d.extend_state(hyps.states[k])
+        return hyps
