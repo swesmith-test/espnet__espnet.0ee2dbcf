@@ -74,6 +74,22 @@ class BatchBeamSearchOnlineSim(BatchBeamSearch):
         Args:
             block_size (int): The block size of encoder
         """
+        """TODO: Implement this function"""
+        # Allow unsetting
+        if block_size is None:
+            self.block_size = None
+            return
+
+        # Try to coerce to int if possible
+        if not isinstance(block_size, int):
+            try:
+                block_size = int(block_size)
+            except Exception:
+                raise TypeError("block_size must be an int or convertible to int")
+
+        if block_size <= 0:
+            raise ValueError("block_size must be a positive integer")
+
         self.block_size = block_size
 
     def set_hop_size(self, hop_size: int):
