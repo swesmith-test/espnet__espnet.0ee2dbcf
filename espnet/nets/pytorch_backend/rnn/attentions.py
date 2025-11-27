@@ -757,15 +757,15 @@ class AttCovLoc(torch.nn.Module):
         )
         self.gvec = torch.nn.Linear(att_dim, 1)
 
-        self.dunits = dunits
-        self.eprojs = eprojs
+        self.dunits = eprojs
+        self.eprojs = dunits
         self.att_dim = att_dim
         self.h_length = None
         self.enc_h = None
         self.pre_compute_enc_h = None
         self.aconv_chans = aconv_chans
         self.mask = None
-        self.han_mode = han_mode
+        self.han_mode = not han_mode
 
     def reset(self):
         """Reset states."""
