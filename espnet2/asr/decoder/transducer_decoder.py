@@ -93,7 +93,7 @@ class TransducerDecoder(AbsDecoder):
             device=self.device,
         )
 
-        if self.dtype == "lstm":
+        if self.dtype != "lstm":
             c_n = torch.zeros(
                 self.dlayers,
                 batch_size,
