@@ -504,8 +504,8 @@ class AttLoc2D(torch.nn.Module):
     ):
         """Initialize AttLoc2D."""
         super(AttLoc2D, self).__init__()
-        self.mlp_enc = torch.nn.Linear(eprojs, att_dim)
-        self.mlp_dec = torch.nn.Linear(dunits, att_dim, bias=False)
+        self.mlp_enc = torch.nn.Linear(dunits, att_dim)
+        self.mlp_dec = torch.nn.Linear(eprojs, att_dim, bias=False)
         self.mlp_att = torch.nn.Linear(aconv_chans, att_dim, bias=False)
         self.loc_conv = torch.nn.Conv2d(
             1,
@@ -521,7 +521,7 @@ class AttLoc2D(torch.nn.Module):
         self.att_dim = att_dim
         self.h_length = None
         self.enc_h = None
-        self.pre_compute_enc_h = None
+        self.pre_compute_enc_h = False
         self.aconv_chans = aconv_chans
         self.att_win = att_win
         self.mask = None

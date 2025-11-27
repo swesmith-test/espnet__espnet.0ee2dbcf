@@ -89,34 +89,8 @@ class MultiHeadedAttention(nn.Module):
             torch.Tensor: Transformed value tensor (#batch, n_head, time2, d_k).
 
         """
-        n_batch = query.size(0)
-        q = self.linear_q(query).view(n_batch, -1, self.h, self.d_k)
-
-        if expand_kv:
-            k_shape = key.shape
-            k = (
-                self.linear_k(key[:1, :, :])
-                .expand(n_batch, k_shape[1], k_shape[2])
-                .view(n_batch, -1, self.h, self.d_k)
-            )
-            v_shape = value.shape
-            v = (
-                self.linear_v(value[:1, :, :])
-                .expand(n_batch, v_shape[1], v_shape[2])
-                .view(n_batch, -1, self.h, self.d_k)
-            )
-        else:
-            k = self.linear_k(key).view(n_batch, -1, self.h, self.d_k)
-            v = self.linear_v(value).view(n_batch, -1, self.h, self.d_k)
-
-        q = q.transpose(1, 2)  # (batch, head, time1, d_k)
-        k = k.transpose(1, 2)  # (batch, head, time2, d_k)
-        v = v.transpose(1, 2)  # (batch, head, time2, d_k)
-
-        q = self.q_norm(q)
-        k = self.k_norm(k)
-
-        return q, k, v
+        """TODO: Implement this function"""
+        pass
 
     def forward_attention(self, value, scores, mask):
         """Compute attention context vector.
