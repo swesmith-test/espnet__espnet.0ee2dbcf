@@ -49,8 +49,7 @@ class BatchBeamSearchOnlineSim(BatchBeamSearch):
                 config = args["config"]
                 if config is None:
                     logging.info(
-                        "Cannot find config file for streaming decoding: "
-                        + "apply batch beam search instead."
+                        "Cannot find config file for streaming decoding: " + "apply batch beam search instead."
                     )
                     return
         if (
