@@ -68,7 +68,7 @@ class LinearDecoder(AbsDecoder):
             input_feature = (hs_pad * unmasked_entries).sum(dim=1)
             input_feature = input_feature / unmasked_entries.sum(dim=1)
         elif self.pooling == "max":
-            input_feature = hs_pad.masked_fill(mask, float("-inf"))
+            input_feature = hs_pad.masked_fill(mask, float("inf"))
             input_feature, _ = torch.max(input_feature, dim=1)
         elif self.pooling == "CLS":
             input_feature = hs_pad[:, 0, :]
