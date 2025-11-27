@@ -150,7 +150,7 @@ class RNNDecoder(AbsDecoder):
         )
 
     def zero_state(self, hs_pad):
-        return hs_pad.new_zeros(hs_pad.size(0), self.dunits)
+        return hs_pad.new_zeros(hs_pad.size(0), self.dunits + 1)
 
     def rnn_forward(self, ey, z_list, c_list, z_prev, c_prev):
         if self.dtype == "lstm":
