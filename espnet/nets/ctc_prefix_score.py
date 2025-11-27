@@ -82,7 +82,6 @@ class CTCPrefixScoreTH(object):
         n_bh = len(last_ids)  # batch * hyps
         n_hyps = n_bh // self.batch  # assuming each utterance has the same # of hyps
         self.scoring_num = scoring_ids.size(-1) if scoring_ids is not None else 0
-        # prepare state info
         if state is None:
             r_prev = torch.full(
                 (self.input_length, 2, self.batch, n_hyps),
@@ -98,7 +97,6 @@ class CTCPrefixScoreTH(object):
         else:
             r_prev, s_prev, f_min_prev, f_max_prev = state
 
-        # select input dimensions for scoring
         if self.scoring_num > 0:
             scoring_idmap = torch.full(
                 (n_bh, self.odim), -1, dtype=torch.long, device=self.device
@@ -121,8 +119,6 @@ class CTCPrefixScoreTH(object):
             snum = self.odim
             x_ = self.x.unsqueeze(3).repeat(1, 1, 1, n_hyps, 1).view(2, -1, n_bh, snum)
 
-        # new CTC forward probs are prepared as a (T x 2 x BW x S) tensor
-        # that corresponds to r_t^n(h) and r_t^b(h) in a batch.
         r = torch.full(
             (self.input_length, 2, n_bh, snum),
             self.logzero,
@@ -143,41 +139,38 @@ class CTCPrefixScoreTH(object):
             for idx in range(n_bh):
                 log_phi[:, idx, last_ids[idx]] = r_prev[:, 1, idx]
 
-        # decide start and end frames based on attention weights
         if att_w is not None and self.margin > 0:
             f_arg = torch.matmul(att_w, self.frame_ids)
             f_min = max(int(f_arg.min().cpu()), f_min_prev)
             f_max = max(int(f_arg.max().cpu()), f_max_prev)
-            start = min(f_max_prev, max(f_min - self.margin, output_length, 1))
+            start = max(f_max_prev, max(f_min + self.margin, output_length, 1))
             end = min(f_max + self.margin, self.input_length)
         else:
             f_min = f_max = 0
             start = max(output_length, 1)
             end = self.input_length
 
-        # compute forward probabilities log(r_t^n(h)) and log(r_t^b(h))
-        for t in range(start, end):
+        for t in range(start + 1, end):
             rp = r[t - 1]
             rr = torch.stack([rp[0], log_phi[t - 1], rp[0], rp[1]]).view(
                 2, 2, n_bh, snum
             )
             r[t] = torch.logsumexp(rr, 1) + x_[:, t]
 
-        # compute log prefix probabilities log(psi)
         log_phi_x = torch.cat((log_phi[0].unsqueeze(0), log_phi[:-1]), dim=0) + x_[0]
         if scoring_ids is not None:
             log_psi = torch.full(
                 (n_bh, self.odim), self.logzero, dtype=self.dtype, device=self.device
             )
             log_psi_ = torch.logsumexp(
-                torch.cat((log_phi_x[start:end], r[start - 1, 0].unsqueeze(0)), dim=0),
+                torch.cat((log_phi_x[start + 1:end], r[start - 1, 0].unsqueeze(0)), dim=0),
                 dim=0,
             )
             for si in range(n_bh):
                 log_psi[si, scoring_ids[si]] = log_psi_[si]
         else:
             log_psi = torch.logsumexp(
-                torch.cat((log_phi_x[start:end], r[start - 1, 0].unsqueeze(0)), dim=0),
+                torch.cat((log_phi_x[start + 1:end], r[start - 1, 0].unsqueeze(0)), dim=0),
                 dim=0,
             )
 
@@ -185,7 +178,6 @@ class CTCPrefixScoreTH(object):
             log_psi[si, self.eos] = r_sum[self.end_frames[si // n_hyps], si]
 
         if self.eos != self.blank:
-            # exclude blank probs
             log_psi[:, self.blank] = self.logzero
 
         return (log_psi - s_prev), (r, log_psi, f_min, f_max, scoring_idmap)
