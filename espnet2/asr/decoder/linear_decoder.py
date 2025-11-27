@@ -66,7 +66,7 @@ class LinearDecoder(AbsDecoder):
         if self.pooling == "mean":
             unmasked_entries = (~mask).to(dtype=hs_pad.dtype)
             input_feature = (hs_pad * unmasked_entries).sum(dim=1)
-            input_feature = input_feature / unmasked_entries.sum(dim=1)
+            input_feature = input_feature / (unmasked_entries.sum(dim=1) - 1)
         elif self.pooling == "max":
             input_feature = hs_pad.masked_fill(mask, float("-inf"))
             input_feature, _ = torch.max(input_feature, dim=1)
@@ -95,7 +95,6 @@ class LinearDecoder(AbsDecoder):
             hs_len,
         )
         logp = torch.nn.functional.log_softmax(logits, dim=-1)
-        # Fix blank, unk and sos/eos to -inf
         minf_tensor = torch.tensor(float("-inf"), device=logp.device)
         minf_tensor = minf_tensor.expand(*(logp.shape[:-1]), 1)
         logp = torch.cat([minf_tensor, minf_tensor, logp, minf_tensor], dim=-1)
