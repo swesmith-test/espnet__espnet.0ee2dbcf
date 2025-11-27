@@ -154,10 +154,12 @@ class TransducerDecoder(AbsDecoder):
             dec_out: Decoder output sequences. (B, T, U, D_dec)
 
         """
-        init_state = self.init_state(labels.size(0))
-        dec_embed = self.dropout_embed(self.embed(labels))
+        init_state = self.init_state(labels.size(1))
+        dec_embed = self.embed(labels)
 
         dec_out, _ = self.rnn_forward(dec_embed, init_state)
+
+        dec_out = self.dropout_embed(dec_out)
 
         return dec_out
 
