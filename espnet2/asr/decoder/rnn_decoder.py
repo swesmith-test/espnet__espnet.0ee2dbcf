@@ -169,24 +169,16 @@ class RNNDecoder(AbsDecoder):
         return z_list, c_list
 
     def forward(self, hs_pad, hlens, ys_in_pad, ys_in_lens, strm_idx=0):
-        # to support mutiple encoder asr mode, in single encoder mode,
-        # convert torch.Tensor to List of torch.Tensor
         if self.num_encs == 1:
             hs_pad = [hs_pad]
             hlens = [hlens]
 
-        # attention index for the attention module
-        # in SPA (speaker parallel attention),
-        # att_idx is used to select attention module. In other cases, it is 0.
         att_idx = min(strm_idx, len(self.att_list) - 1)
 
-        # hlens should be list of list of integer
         hlens = [list(map(int, hlens[idx])) for idx in range(self.num_encs)]
 
-        # get dim, length info
         olength = ys_in_pad.size(1)
 
-        # initialization
         c_list = [self.zero_state(hs_pad[0])]
         z_list = [self.zero_state(hs_pad[0])]
         for _ in range(1, self.dlayers):
@@ -195,18 +187,15 @@ class RNNDecoder(AbsDecoder):
         z_all = []
         if self.num_encs == 1:
             att_w = None
-            self.att_list[att_idx].reset()  # reset pre-computation of h
+            self.att_list[att_idx].reset()
         else:
-            att_w_list = [None] * (self.num_encs + 1)  # atts + han
-            att_c_list = [None] * self.num_encs  # atts
+            att_w_list = [None] * (self.num_encs + 1)
+            att_c_list = [None] * self.num_encs
             for idx in range(self.num_encs + 1):
-                # reset pre-computation of h in atts and han
                 self.att_list[idx].reset()
 
-        # pre-computation of embedding
-        eys = self.dropout_emb(self.embed(ys_in_pad))  # utt x olen x zdim
+        eys = self.dropout_emb(self.embed(ys_in_pad))
 
-        # loop for an output sequence
         for i in range(olength):
             if self.num_encs == 1:
                 att_c, att_w = self.att_list[att_idx](
@@ -232,22 +221,21 @@ class RNNDecoder(AbsDecoder):
                 z_out = self.output(z_all[-1])
                 z_out = np.argmax(z_out.detach().cpu(), axis=1)
                 z_out = self.dropout_emb(self.embed(to_device(self, z_out)))
-                ey = torch.cat((z_out, att_c), dim=1)  # utt x (zdim + hdim)
+                ey = torch.cat((z_out, att_c), dim=1)
             else:
-                # utt x (zdim + hdim)
                 ey = torch.cat((eys[:, i, :], att_c), dim=1)
             z_list, c_list = self.rnn_forward(ey, z_list, c_list, z_list, c_list)
             if self.context_residual:
                 z_all.append(
                     torch.cat((self.dropout_dec[-1](z_list[-1]), att_c), dim=-1)
-                )  # utt x (zdim + hdim)
+                )
             else:
-                z_all.append(self.dropout_dec[-1](z_list[-1]))  # utt x (zdim)
+                z_all.append(self.dropout_dec[-1](z_list[-1]))
 
         z_all = torch.stack(z_all, dim=1)
         z_all = self.output(z_all)
         z_all.masked_fill_(
-            make_pad_mask(ys_in_lens, z_all, 1),
+            make_pad_mask(ys_in_lens, z_all, 0),
             0,
         )
         return z_all, ys_in_lens
