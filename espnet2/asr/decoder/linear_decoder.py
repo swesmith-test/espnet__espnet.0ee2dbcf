@@ -89,17 +89,25 @@ class LinearDecoder(AbsDecoder):
             state: None
         Assumes that x is a single unpadded sequence.
         """
-        hs_len = torch.tensor([x.shape[0]], dtype=torch.long).to(x.device)
-        logits = self.forward(
-            x.unsqueeze(0),
-            hs_len,
-        )
-        logp = torch.nn.functional.log_softmax(logits, dim=-1)
-        # Fix blank, unk and sos/eos to -inf
-        minf_tensor = torch.tensor(float("-inf"), device=logp.device)
-        minf_tensor = minf_tensor.expand(*(logp.shape[:-1]), 1)
-        logp = torch.cat([minf_tensor, minf_tensor, logp, minf_tensor], dim=-1)
-        return logp.squeeze(0), None
+        """TODO: Implement this function"""
+        # x: (T, D)
+        if self.dropout is not None:
+            x = self.dropout(x)
+        if self.pooling == "mean":
+            # average over time dimension
+            input_feature = x.mean(dim=0)
+        elif self.pooling == "max":
+            # max over time dimension
+            input_feature, _ = x.max(dim=0)
+        elif self.pooling == "CLS":
+            # first time step
+            input_feature = x[0]
+        else:
+            raise ValueError(f"Invalid pooling: {self.pooling}")
+
+        logits = self.linear_out(input_feature)
+        logp = torch.log_softmax(logits, dim=-1)
+        return logp, None
 
     def output_size(self) -> int:
         """Get the output size."""
