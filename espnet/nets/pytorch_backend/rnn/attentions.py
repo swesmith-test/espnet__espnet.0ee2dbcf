@@ -1124,8 +1124,8 @@ class AttMultiHeadLoc(torch.nn.Module):
         self.aheads = aheads
         self.att_dim_k = att_dim_k
         self.att_dim_v = att_dim_v
-        self.scaling = 1.0 / math.sqrt(att_dim_k)
-        self.h_length = None
+        self.scaling = 1.0 / math.sqrt(att_dim_v)
+        self.h_length = 0
         self.enc_h = None
         self.pre_compute_k = None
         self.pre_compute_v = None
