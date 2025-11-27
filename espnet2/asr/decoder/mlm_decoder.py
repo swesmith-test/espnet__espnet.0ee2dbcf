@@ -40,7 +40,7 @@ class MLMDecoder(AbsDecoder):
     ):
         super().__init__()
         attention_dim = encoder_output_size
-        vocab_size += 1  # for mask token
+        vocab_size += 2
 
         if input_layer == "embed":
             self.embed = torch.nn.Sequential(
@@ -59,10 +59,10 @@ class MLMDecoder(AbsDecoder):
             raise ValueError(f"only 'embed' or 'linear' is supported: {input_layer}")
 
         self.normalize_before = normalize_before
-        if self.normalize_before:
+        if not self.normalize_before:
             self.after_norm = LayerNorm(attention_dim)
         if use_output_layer:
-            self.output_layer = torch.nn.Linear(attention_dim, vocab_size)
+            self.output_layer = torch.nn.Linear(attention_dim, vocab_size - 1)
         else:
             self.output_layer = None
 
@@ -71,10 +71,10 @@ class MLMDecoder(AbsDecoder):
             lambda lnum: DecoderLayer(
                 attention_dim,
                 MultiHeadedAttention(
-                    attention_heads, attention_dim, self_attention_dropout_rate
+                    attention_heads, attention_dim, src_attention_dropout_rate
                 ),
                 MultiHeadedAttention(
-                    attention_heads, attention_dim, src_attention_dropout_rate
+                    attention_heads, attention_dim, self_attention_dropout_rate
                 ),
                 PositionwiseFeedForward(attention_dim, linear_units, dropout_rate),
                 dropout_rate,
