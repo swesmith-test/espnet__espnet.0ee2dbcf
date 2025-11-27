@@ -90,7 +90,17 @@ class BatchBeamSearchOnlineSim(BatchBeamSearch):
         Args:
             look_ahead (int): The look ahead size of encoder
         """
-        self.look_ahead = look_ahead
+        """TODO: Implement this function"""
+        if look_ahead is None:
+            raise ValueError("look_ahead must be provided (cannot be None).")
+        try:
+            la = int(look_ahead)
+        except Exception:
+            raise TypeError("look_ahead must be an integer or convertible to int.")
+        if la < 0:
+            raise ValueError("look_ahead must be non-negative.")
+        self.look_ahead = la
+        logging.info("look_ahead is set to: %d", self.look_ahead)
 
     def forward(
         self, x: torch.Tensor, maxlenratio: float = 0.0, minlenratio: float = 0.0
