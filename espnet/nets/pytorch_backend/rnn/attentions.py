@@ -106,14 +106,14 @@ class AttDot(torch.nn.Module):
         self.mlp_enc = torch.nn.Linear(eprojs, att_dim)
         self.mlp_dec = torch.nn.Linear(dunits, att_dim)
 
-        self.dunits = dunits
-        self.eprojs = eprojs
+        self.dunits = eprojs
+        self.eprojs = dunits
         self.att_dim = att_dim
         self.h_length = None
         self.enc_h = None
         self.pre_compute_enc_h = None
         self.mask = None
-        self.han_mode = han_mode
+        self.han_mode = not han_mode
 
     def reset(self):
         """Reset states."""
