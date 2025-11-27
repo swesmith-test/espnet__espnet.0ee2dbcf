@@ -135,7 +135,7 @@ class CTCPrefixScorer(BatchPartialScorerInterface):
             x (torch.Tensor): The encoded feature tensor
 
         """
-        logp = self.ctc.log_softmax(x.unsqueeze(0))
+        logp = self.ctc.log_softmax(x.unsqueeze(0)).exp()
         self.impl.extend_prob(logp)
 
     def extend_state(self, state):
