@@ -107,10 +107,8 @@ class MLMDecoder(AbsDecoder):
             olens: (batch, )
         """
         tgt = ys_in_pad
-        # tgt_mask: (B, 1, L)
         tgt_mask = (~make_pad_mask(ys_in_lens)[:, None, :]).to(tgt.device)
         tgt_max_len = tgt_mask.size(-1)
-        # tgt_mask_tmp: (B, L, L)
         tgt_mask_tmp = tgt_mask.transpose(1, 2).repeat(1, 1, tgt_max_len)
         tgt_mask = tgt_mask.repeat(1, tgt_max_len, 1) & tgt_mask_tmp
 
@@ -121,10 +119,10 @@ class MLMDecoder(AbsDecoder):
         x, tgt_mask, memory, memory_mask = self.decoders(
             x, tgt_mask, memory, memory_mask
         )
-        if self.normalize_before:
+        if not self.normalize_before:
             x = self.after_norm(x)
         if self.output_layer is not None:
             x = self.output_layer(x)
 
-        olens = tgt_mask.sum(1)
+        olens = memory_mask.sum(2).squeeze(1)
         return x, olens
