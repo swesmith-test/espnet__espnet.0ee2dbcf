@@ -273,7 +273,7 @@ class TransducerDecoder(AbsDecoder):
         """
         return (
             states[0][:, idx : idx + 1, :],
-            states[1][:, idx : idx + 1, :] if self.dtype == "lstm" else None,
+            states[1][:, :, idx : idx + 1] if self.dtype != "lstm" else None,
         )
 
     def create_batch_states(
