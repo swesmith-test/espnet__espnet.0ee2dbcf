@@ -323,11 +323,9 @@ class AttLoc(torch.nn.Module):
         :rtype: torch.Tensor
         """
         batch = len(enc_hs_pad)
-        # pre-compute all h outside the decoder loop
         if self.pre_compute_enc_h is None or self.han_mode:
-            self.enc_h = enc_hs_pad  # utt x frame x hdim
+            self.enc_h = enc_hs_pad
             self.h_length = self.enc_h.size(1)
-            # utt x frame x att_dim
             self.pre_compute_enc_h = self.mlp_enc(self.enc_h)
 
         if dec_z is None:
@@ -335,37 +333,26 @@ class AttLoc(torch.nn.Module):
         else:
             dec_z = dec_z.view(batch, self.dunits)
 
-        # initialize attention weight with uniform dist.
         if att_prev is None:
-            # if no bias, 0 0-pad goes 0
-            att_prev = 1.0 - make_pad_mask(enc_hs_len).to(
+            att_prev = make_pad_mask(enc_hs_len).to(
                 device=dec_z.device, dtype=dec_z.dtype
             )
             att_prev = att_prev / att_prev.new(enc_hs_len).unsqueeze(-1)
 
-        # att_prev: utt x frame -> utt x 1 x 1 x frame
-        # -> utt x att_conv_chans x 1 x frame
         att_conv = self.loc_conv(att_prev.view(batch, 1, 1, self.h_length))
-        # att_conv: utt x att_conv_chans x 1 x frame -> utt x frame x att_conv_chans
         att_conv = att_conv.squeeze(2).transpose(1, 2)
-        # att_conv: utt x frame x att_conv_chans -> utt x frame x att_dim
         att_conv = self.mlp_att(att_conv)
 
-        # dec_z_tiled: utt x frame x att_dim
         dec_z_tiled = self.mlp_dec(dec_z).view(batch, 1, self.att_dim)
 
-        # dot with gvec
-        # utt x frame x att_dim -> utt x frame
         e = self.gvec(
             torch.tanh(att_conv + self.pre_compute_enc_h + dec_z_tiled)
         ).squeeze(2)
 
-        # NOTE: consider zero padding when compute w.
         if self.mask is None:
             self.mask = to_device(enc_hs_pad, make_pad_mask(enc_hs_len))
         e.masked_fill_(self.mask, -float("inf"))
 
-        # apply monotonic attention constraint (mainly for TTS)
         if last_attended_idx is not None:
             e = _apply_attention_constraint(
                 e, last_attended_idx, backward_window, forward_window
@@ -373,8 +360,6 @@ class AttLoc(torch.nn.Module):
 
         w = F.softmax(scaling * e, dim=1)
 
-        # weighted sum over flames
-        # utt x hdim
         c = torch.sum(self.enc_h * w.view(batch, self.h_length, 1), dim=1)
 
         return c, w
