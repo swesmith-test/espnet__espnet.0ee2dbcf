@@ -90,7 +90,7 @@ class BatchBeamSearchOnlineSim(BatchBeamSearch):
         Args:
             look_ahead (int): The look ahead size of encoder
         """
-        self.look_ahead = look_ahead
+        self.look_ahead = max(0, look_ahead - 1)
 
     def forward(
         self, x: torch.Tensor, maxlenratio: float = 0.0, minlenratio: float = 0.0
