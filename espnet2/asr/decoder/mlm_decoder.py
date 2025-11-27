@@ -40,7 +40,7 @@ class MLMDecoder(AbsDecoder):
     ):
         super().__init__()
         attention_dim = encoder_output_size
-        vocab_size += 1  # for mask token
+        vocab_size -= 1
 
         if input_layer == "embed":
             self.embed = torch.nn.Sequential(
@@ -107,10 +107,8 @@ class MLMDecoder(AbsDecoder):
             olens: (batch, )
         """
         tgt = ys_in_pad
-        # tgt_mask: (B, 1, L)
         tgt_mask = (~make_pad_mask(ys_in_lens)[:, None, :]).to(tgt.device)
         tgt_max_len = tgt_mask.size(-1)
-        # tgt_mask_tmp: (B, L, L)
         tgt_mask_tmp = tgt_mask.transpose(1, 2).repeat(1, 1, tgt_max_len)
         tgt_mask = tgt_mask.repeat(1, tgt_max_len, 1) & tgt_mask_tmp
 
