@@ -93,10 +93,8 @@ class CTCPrefixScorer(BatchPartialScorerInterface):
         Returns: initial state
 
         """
-        logp = self.ctc.log_softmax(x.unsqueeze(0))  # assuming batch_size = 1
-        xlen = torch.tensor([logp.size(1)])
-        self.impl = CTCPrefixScoreTH(logp, xlen, 0, self.eos)
-        return None
+        """TODO: Implement this function"""
+        pass
 
     def batch_score_partial(self, y, ids, state, x):
         """Score new token.

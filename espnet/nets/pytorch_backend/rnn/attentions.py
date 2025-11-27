@@ -902,19 +902,16 @@ class AttMultiHeadDot(torch.nn.Module):
         :rtype: list
         """
         batch = enc_hs_pad.size(0)
-        # pre-compute all k and v outside the decoder loop
         if self.pre_compute_k is None or self.han_mode:
-            self.enc_h = enc_hs_pad  # utt x frame x hdim
+            self.enc_h = enc_hs_pad
             self.h_length = self.enc_h.size(1)
-            # utt x frame x att_dim
             self.pre_compute_k = [
                 torch.tanh(self.mlp_k[h](self.enc_h)) for h in range(self.aheads)
             ]
 
         if self.pre_compute_v is None or self.han_mode:
-            self.enc_h = enc_hs_pad  # utt x frame x hdim
+            self.enc_h = enc_hs_pad
             self.h_length = self.enc_h.size(1)
-            # utt x frame x att_dim
             self.pre_compute_v = [self.mlp_v[h](self.enc_h) for h in range(self.aheads)]
 
         if dec_z is None:
@@ -926,27 +923,22 @@ class AttMultiHeadDot(torch.nn.Module):
         w = []
         for h in range(self.aheads):
             e = torch.sum(
-                self.pre_compute_k[h]
+                self.pre_compute_v[h]
                 * torch.tanh(self.mlp_q[h](dec_z)).view(batch, 1, self.att_dim_k),
                 dim=2,
-            )  # utt x frame
+            )
 
-            # NOTE consider zero padding when compute w.
             if self.mask is None:
                 self.mask = to_device(enc_hs_pad, make_pad_mask(enc_hs_len))
             e.masked_fill_(self.mask, -float("inf"))
             w += [F.softmax(self.scaling * e, dim=1)]
 
-            # weighted sum over flames
-            # utt x hdim
-            # NOTE use bmm instead of sum(*)
             c += [
                 torch.sum(
                     self.pre_compute_v[h] * w[h].view(batch, self.h_length, 1), dim=1
                 )
             ]
 
-        # concat all of c
         c = self.mlp_o(torch.cat(c, dim=1))
 
         return c, w
