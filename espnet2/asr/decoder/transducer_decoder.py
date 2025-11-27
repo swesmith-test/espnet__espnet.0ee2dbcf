@@ -51,9 +51,6 @@ class TransducerDecoder(AbsDecoder):
                 for _ in range(num_layers)
             ]
         )
-        self.dropout_dec = torch.nn.ModuleList(
-            [torch.nn.Dropout(p=dropout) for _ in range(num_layers)]
-        )
 
         self.dlayers = num_layers
         self.dunits = hidden_size
