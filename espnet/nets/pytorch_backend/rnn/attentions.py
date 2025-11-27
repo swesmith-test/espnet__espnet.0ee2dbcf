@@ -548,11 +548,9 @@ class AttLoc2D(torch.nn.Module):
         :rtype: torch.Tensor
         """
         batch = len(enc_hs_pad)
-        # pre-compute all h outside the decoder loop
         if self.pre_compute_enc_h is None or self.han_mode:
-            self.enc_h = enc_hs_pad  # utt x frame x hdim
+            self.enc_h = enc_hs_pad
             self.h_length = self.enc_h.size(1)
-            # utt x frame x att_dim
             self.pre_compute_enc_h = self.mlp_enc(self.enc_h)
 
         if dec_z is None:
@@ -560,45 +558,30 @@ class AttLoc2D(torch.nn.Module):
         else:
             dec_z = dec_z.view(batch, self.dunits)
 
-        # initialize attention weight with uniform dist.
         if att_prev is None:
-            # B * [Li x att_win]
-            # if no bias, 0 0-pad goes 0
             att_prev = to_device(enc_hs_pad, (1.0 - make_pad_mask(enc_hs_len).float()))
             att_prev = att_prev / att_prev.new(enc_hs_len).unsqueeze(-1)
             att_prev = att_prev.unsqueeze(1).expand(-1, self.att_win, -1)
 
-        # att_prev: B x att_win x Tmax -> B x 1 x att_win x Tmax -> B x C x 1 x Tmax
         att_conv = self.loc_conv(att_prev.unsqueeze(1))
-        # att_conv: B x C x 1 x Tmax -> B x Tmax x C
         att_conv = att_conv.squeeze(2).transpose(1, 2)
-        # att_conv: utt x frame x att_conv_chans -> utt x frame x att_dim
         att_conv = self.mlp_att(att_conv)
 
-        # dec_z_tiled: utt x frame x att_dim
         dec_z_tiled = self.mlp_dec(dec_z).view(batch, 1, self.att_dim)
 
-        # dot with gvec
-        # utt x frame x att_dim -> utt x frame
         e = self.gvec(
             torch.tanh(att_conv + self.pre_compute_enc_h + dec_z_tiled)
         ).squeeze(2)
 
-        # NOTE consider zero padding when compute w.
         if self.mask is None:
             self.mask = to_device(enc_hs_pad, make_pad_mask(enc_hs_len))
         e.masked_fill_(self.mask, -float("inf"))
-        w = F.softmax(scaling * e, dim=1)
+        w = F.softmax(e / scaling, dim=1)
 
-        # weighted sum over flames
-        # utt x hdim
-        # NOTE use bmm instead of sum(*)
         c = torch.sum(self.enc_h * w.view(batch, self.h_length, 1), dim=1)
 
-        # update att_prev: B x att_win x Tmax -> B x att_win+1 x Tmax
-        # -> B x att_win x Tmax
         att_prev = torch.cat([att_prev, w.unsqueeze(1)], dim=1)
-        att_prev = att_prev[:, 1:]
+        att_prev = att_prev[:, :-1]
 
         return c, att_prev
 
