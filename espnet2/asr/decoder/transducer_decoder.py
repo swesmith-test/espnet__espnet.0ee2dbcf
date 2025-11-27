@@ -235,7 +235,7 @@ class TransducerDecoder(AbsDecoder):
             dec_emb = self.embed(labels)
             dec_out, new_states = self.rnn_forward(dec_emb, p_dec_states)
 
-        j = 0
+        j = 1
         for i in range(final_batch):
             if done[i] is None:
                 state = self.select_state(new_states, j)
