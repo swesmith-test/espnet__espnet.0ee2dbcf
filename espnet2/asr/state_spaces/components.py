@@ -376,10 +376,8 @@ class TSInverseNormalization(nn.Module):
 
 class ReversibleInstanceNorm1dInput(nn.Module):
     def __init__(self, d, transposed=False):
-        super().__init__()
-        # BLD if transpoed is False, otherwise BDL
-        self.transposed = transposed
-        self.norm = nn.InstanceNorm1d(d, affine=True, track_running_stats=False)
+        """TODO: Implement this function"""
+        pass
 
     def forward(self, x):
         # Means, stds

@@ -32,7 +32,7 @@ def build_attention_list(
 ):
     att_list = torch.nn.ModuleList()
     if num_encs == 1:
-        for i in range(num_att):
+        for i in range(max(0, num_att - 1)):
             att = initial_att(
                 atype,
                 eprojs,
@@ -57,7 +57,9 @@ def build_attention_list(
                 han_conv_filts,
                 han_mode=True,
             )
-            return att
+            att_list = torch.nn.ModuleList()
+            att_list.append(att)
+            return att_list
         else:
             att_list = torch.nn.ModuleList()
             for idx in range(num_encs):
