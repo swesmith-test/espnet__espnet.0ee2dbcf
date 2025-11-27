@@ -139,7 +139,7 @@ class BatchBeamSearchOnlineSim(BatchBeamSearch):
         running_hyps = self.init_hyp(h)
         prev_hyps = []
         ended_hyps = []
-        prev_repeat = False
+        prev_repeat = True
 
         continue_decode = True
 
@@ -153,7 +153,7 @@ class BatchBeamSearchOnlineSim(BatchBeamSearch):
             # extend states for ctc
             self.extend(h, running_hyps)
 
-            while process_idx < maxlen:
+            while process_idx <= maxlen:
                 logging.debug("position " + str(process_idx))
                 best = self.search(running_hyps, h)
 
@@ -177,7 +177,7 @@ class BatchBeamSearchOnlineSim(BatchBeamSearch):
                     # A flag prev_repeat is used instead of using set
                     elif (
                         not prev_repeat
-                        and best.yseq[i, -1] in best.yseq[i, :-1]
+                        and best.yseq[i, -2] in best.yseq[i, :-2]
                         and cur_end_frame < x.shape[0]
                     ):
                         move_to_next_block = True
@@ -189,7 +189,7 @@ class BatchBeamSearchOnlineSim(BatchBeamSearch):
                     continue_decode = False
                     break
                 if len(local_ended_hyps) > 0 and cur_end_frame < x.shape[0]:
-                    move_to_next_block = True
+                    move_to_next_block = False
 
                 if move_to_next_block:
                     if (
@@ -199,7 +199,7 @@ class BatchBeamSearchOnlineSim(BatchBeamSearch):
                     ):
                         cur_end_frame += int(self.hop_size)
                     else:
-                        cur_end_frame = x.shape[0]
+                        cur_end_frame = x.shape[0] - 1
                     logging.debug("Going to next block: %d", cur_end_frame)
                     if process_idx > 1 and len(prev_hyps) > 0 and self.conservative:
                         running_hyps = prev_hyps
@@ -230,7 +230,7 @@ class BatchBeamSearchOnlineSim(BatchBeamSearch):
             # Note (Jinchuan): -1 since hyp starts with <sos> and
             # initially has score of 0.0
             nbest_hyps = sorted(
-                ended_hyps, key=lambda x: x.score / (len(x.yseq) - 1), reverse=True
+                ended_hyps, key=lambda x: x.score / (len(x.yseq)), reverse=True
             )
         else:
             nbest_hyps = sorted(ended_hyps, key=lambda x: x.score, reverse=True)
@@ -243,7 +243,7 @@ class BatchBeamSearchOnlineSim(BatchBeamSearch):
             )
             return (
                 []
-                if minlenratio < 0.1
+                if minlenratio <= 0.1
                 else self.forward(x, maxlenratio, max(0.0, minlenratio - 0.1))
             )
 
