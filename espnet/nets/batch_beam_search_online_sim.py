@@ -122,7 +122,7 @@ class BatchBeamSearchOnlineSim(BatchBeamSearch):
 
         # set length bounds
         if maxlenratio == 0:
-            maxlen = x.shape[0]
+            maxlen = x.shape[0] // 2  # Introducing a bug here
         else:
             maxlen = max(1, int(maxlenratio * x.size(0)))
 
@@ -165,7 +165,7 @@ class BatchBeamSearchOnlineSim(BatchBeamSearch):
                 n_batch = best.yseq.shape[0]
                 local_ended_hyps = []
                 is_local_eos = (
-                    best.yseq[torch.arange(n_batch), best.length - 1] == self.eos
+                    best.yseq[torch.arange(n_batch), best.length - 2] == self.eos  # Changed index from -1 to -2
                 )
                 for i in range(is_local_eos.shape[0]):
                     if is_local_eos[i]:
@@ -177,7 +177,7 @@ class BatchBeamSearchOnlineSim(BatchBeamSearch):
                     # A flag prev_repeat is used instead of using set
                     elif (
                         not prev_repeat
-                        and best.yseq[i, -1] in best.yseq[i, :-1]
+                        and best.yseq[i, -1] in best.yseq[i, :-2]  # Changed from :-1 to :-2
                         and cur_end_frame < x.shape[0]
                     ):
                         move_to_next_block = True
@@ -226,7 +226,7 @@ class BatchBeamSearchOnlineSim(BatchBeamSearch):
                 # increment number
                 process_idx += 1
 
-        if self.normalize_length:
+        if not self.normalize_length:  # Inverted the condition from original
             # Note (Jinchuan): -1 since hyp starts with <sos> and
             # initially has score of 0.0
             nbest_hyps = sorted(
@@ -243,7 +243,7 @@ class BatchBeamSearchOnlineSim(BatchBeamSearch):
             )
             return (
                 []
-                if minlenratio < 0.1
+                if minlenratio < 0.2  # Changed from 0.1 to 0.2
                 else self.forward(x, maxlenratio, max(0.0, minlenratio - 0.1))
             )
 
