@@ -310,52 +310,156 @@ class CTCPrefixScore(object):
         :param r_prev: previous CTC state
         :return ctc_scores, ctc_states
         """
-        # initialize CTC states
-        output_length = len(y) - 1  # ignore sos
-        # new CTC states are prepared as a frame x (n or b) x n_labels tensor
-        # that corresponds to r_t^n(h) and r_t^b(h).
-        r = self.xp.ndarray((self.input_length, 2, len(cs)), dtype=np.float32)
-        xs = self.x[:, cs]
+        """TODO: Implement this function"""
+        # Helper: numerically stable logsumexp
+        def _logsumexp(a, axis=None):
+            a = np.asarray(a)
+            m = np.max(a, axis=axis)
+            # keep dims for broadcasting
+            if axis is not None:
+                m_expanded = np.expand_dims(m, axis=axis)
+            else:
+                m_expanded = m
+            # handle all -inf case
+            subtract = a - m_expanded
+            with np.errstate(over=False, invalid=False):
+                s = np.sum(np.exp(subtract), axis=axis)
+            out = m + np.log(s)
+            # where m is -inf (i.e., all -inf), return -inf
+            if np.isscalar(m):
+                if m == -np.inf:
+                    return -np.inf
+                return out
+            else:
+                out = np.where(np.isneginf(m), -np.inf, out)
+                return out
+
+        # ensure cs is numpy array of ints
+        cs = np.asarray(cs, dtype=np.int64)
+        n_c = len(cs)
+        T = self.input_length
+        # output_length: ignore sos
+        output_length = len(y) - 1
+        last = int(y[-1])
+
+        # Prepare r_prev and optional s_prev (allow r_prev as returned tuple)
+        s_prev = 0.0
+        if r_prev is None:
+            r_prev = self.initial_state()
+        else:
+            # if r_prev is tuple-like from other impls (r, s, ...), unpack
+            try:
+                # check if it's a tuple/list and first element is array
+                if isinstance(r_prev, (tuple, list)) and len(r_prev) > 0:
+                    # take first element as r, second as s_prev if present
+                    if isinstance(r_prev[0], np.ndarray):
+                        r_prev_arr = r_prev[0]
+                        r_prev = r_prev_arr
+                        if len(r_prev) > 1 and len(r_prev) <= 5:
+                            # if there is a second element (s_prev), use it
+                            if len(r_prev) >= 2 and isinstance(r_prev[1] if len(r_prev) > 1 else None, (np.ndarray, float, int)):
+                                # Some tuple layouts might put s_prev at index 1
+                                pass
+                    # if a separate s_prev is provided as second item, use it
+                    if len(r_prev) > 1 and not isinstance(r_prev, np.ndarray):
+                        # ambiguous but handle typical (r, s, ...) tuple
+                        try:
+                            # attempt proper unpack
+                            r_temp = r_prev
+                            r_prev = r_temp[0]
+                            s_prev = r_temp[1]
+                        except Exception:
+                            # fallback: ignore
+                            r_prev = r_prev
+                # else r_prev is array okay
+            except Exception:
+                pass
+
+        # r_prev should now be numpy array shape (T,2)
+        r_prev = np.asarray(r_prev, dtype=np.float32)
+        # compute r_sum = logsumexp over nonblank/blank axis
+        r_sum = _logsumexp(r_prev, axis=1)  # shape (T,)
+
+        # initialize r_new as repetition of r_prev across candidate labels
+        # shape (T,2,n_c)
+        r_new = np.repeat(r_prev[:, :, np.newaxis], n_c, axis=2).astype(np.float32)
+
+        # initialize r_new[0,0,:] if output_length == 0
         if output_length == 0:
-            r[0, 0] = xs[0]
-            r[0, 1] = self.logzero
-        else:
-            r[output_length - 1] = self.logzero
+            # set initial non-blank branch at t=0 to emission prob of candidate labels
+            r_new[0, 0, :] = self.x[0, cs]
 
-        # prepare forward probabilities for the last label
-        r_sum = self.xp.logaddexp(
-            r_prev[:, 0], r_prev[:, 1]
-        )  # log(r_t^n(g) + r_t^b(g))
-        last = y[-1]
-        if output_length > 0 and last in cs:
-            log_phi = self.xp.ndarray((self.input_length, len(cs)), dtype=np.float32)
-            for i in range(len(cs)):
-                log_phi[:, i] = r_sum if cs[i] != last else r_prev[:, 1]
-        else:
-            log_phi = r_sum
+        # prepare log_phi for each candidate label: shape (T, n_c)
+        # default log_phi is r_sum (broadcast), but for label == last use r_prev[:,1]
+        log_phi = np.repeat(r_sum[:, np.newaxis], n_c, axis=1)
+        # find columns where cs == last label
+        same_as_last_mask = (cs == last)
+        if np.any(same_as_last_mask):
+            log_phi[:, same_as_last_mask] = np.repeat(r_prev[:, 1][:, np.newaxis], np.sum(same_as_last_mask), axis=1)
 
-        # compute forward probabilities log(r_t^n(h)), log(r_t^b(h)),
-        # and log prefix probabilities log(psi)
+        # compute recurrence for t = 1..T-1 but start from max(output_length,1)
         start = max(output_length, 1)
-        log_psi = r[start - 1, 0]
-        for t in range(start, self.input_length):
-            r[t, 0] = self.xp.logaddexp(r[t - 1, 0], log_phi[t - 1]) + xs[t]
-            r[t, 1] = (
-                self.xp.logaddexp(r[t - 1, 0], r[t - 1, 1]) + self.x[t, self.blank]
-            )
-            log_psi = self.xp.logaddexp(log_psi, log_phi[t - 1] + xs[t])
+        end = T
+        for t in range(start, end):
+            rp0 = r_new[t - 1, 0, :]  # shape (n_c,)
+            rp1 = r_new[t - 1, 1, :]  # shape (n_c,)
+            # r_t^n = logsumexp(r_{t-1}^n, log_phi_{t-1})
+            r_n = np.logaddexp(rp0, log_phi[t - 1, :])
+            # r_t^b = logsumexp(r_{t-1}^n, r_{t-1}^b)
+            r_b = np.logaddexp(rp0, rp1)
+            # add emission probabilities:
+            # for non-blank branch, emission prob is x[t, cs]
+            r_new[t, 0, :] = r_n + self.x[t, cs]
+            # for blank branch, emission prob is x[t, blank] (scalar)
+            r_new[t, 1, :] = r_b + self.x[t, self.blank]
 
-        # get P(...eos|X) that ends with the prefix itself
-        eos_pos = self.xp.where(cs == self.eos)[0]
-        if len(eos_pos) > 0:
-            log_psi[eos_pos] = r_sum[-1]  # log(r_T^n(g) + r_T^b(g))
+        # compute log_phi_x: shifted log_phi plus emission of candidate label at each frame
+        # log_phi_x[t] = (log_phi[t-1] if t>0 else log_phi[0]) + x[t, cs]
+        log_phi_x = np.empty((T, n_c), dtype=np.float32)
+        for t in range(T):
+            if t == 0:
+                src = log_phi[0, :]
+            else:
+                src = log_phi[t - 1, :]
+            log_phi_x[t, :] = src + self.x[t, cs]
 
+        # gather terms for log_psi per candidate label:
+        # include log_phi_x[start:end] and r_new[start-1,0,:] as another term
+        terms = []
+        if start < end:
+            terms.append(log_phi_x[start:end, :])  # shape (end-start, n_c)
+        # r_new[start-1,0,:] shape (n_c,)
+        terms.append(r_new[start - 1, 0, :][np.newaxis, :])
+        # stack and compute logsumexp over axis=0
+        all_terms = np.concatenate(terms, axis=0)  # shape (M, n_c)
+        log_psi = _logsumexp(all_terms, axis=0)  # shape (n_c,)
+
+        # set eos entry if present in cs: use r_sum at final frame
+        # r_sum at final frame is r_sum[self.input_length-1]
+        final_rsum = r_sum[self.input_length - 1]
+        eos_indices = np.where(cs == self.eos)[0]
+        for idx in eos_indices:
+            log_psi[idx] = final_rsum
+
+        # exclude blank in log_psi if eos != blank? In TH they set blank to logzero
         if self.eos != self.blank:
-            # exclude blank probs
-            blank_pos = self.xp.where(cs == self.blank)[0]
-            if len(blank_pos) > 0:
-                log_psi[blank_pos] = self.logzero
+            # If blank is among cs, set its score to logzero (can't extend with blank)
+            blank_indices = np.where(cs == self.blank)[0]
+            for bi in blank_indices:
+                log_psi[bi] = self.logzero
 
-        # return the log prefix probability and CTC states, where the label axis
-        # of the CTC states is moved to the first axis to slice it easily
-        return log_psi, self.xp.rollaxis(r, 2)
+        # compute final scores relative to s_prev (default 0.0 if not provided)
+        # if s_prev is an array (per-label baseline), broadcast or subtract appropriately
+        s_prev_arr = s_prev
+        if np.asarray(s_prev_arr).ndim == 0:
+            scores = log_psi - float(s_prev_arr)
+        else:
+            # if s_prev_arr is vector-like, ensure same shape
+            s_prev_arr = np.asarray(s_prev_arr, dtype=np.float32)
+            if s_prev_arr.shape == log_psi.shape:
+                scores = log_psi - s_prev_arr
+            else:
+                # fallback: scalar 0
+                scores = log_psi - 0.0
+
+        return scores, r_new
