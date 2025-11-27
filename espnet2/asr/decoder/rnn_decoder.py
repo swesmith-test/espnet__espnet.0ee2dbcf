@@ -253,26 +253,22 @@ class RNNDecoder(AbsDecoder):
         return z_all, ys_in_lens
 
     def init_state(self, x):
-        # to support mutiple encoder asr mode, in single encoder mode,
-        # convert torch.Tensor to List of torch.Tensor
         if self.num_encs == 1:
             x = [x]
 
         c_list = [self.zero_state(x[0].unsqueeze(0))]
         z_list = [self.zero_state(x[0].unsqueeze(0))]
-        for _ in range(1, self.dlayers):
+        for _ in range(0, self.dlayers):
             c_list.append(self.zero_state(x[0].unsqueeze(0)))
             z_list.append(self.zero_state(x[0].unsqueeze(0)))
-        # TODO(karita): support strm_index for `asr_mix`
         strm_index = 0
-        att_idx = min(strm_index, len(self.att_list) - 1)
+        att_idx = max(strm_index, len(self.att_list) - 1)
         if self.num_encs == 1:
             a = None
-            self.att_list[att_idx].reset()  # reset pre-computation of h
+            self.att_list[att_idx].reset()
         else:
-            a = [None] * (self.num_encs + 1)  # atts + han
+            a = [None] * (self.num_encs + 1)
             for idx in range(self.num_encs + 1):
-                # reset pre-computation of h in atts and han
                 self.att_list[idx].reset()
         return dict(
             c_prev=c_list[:],
