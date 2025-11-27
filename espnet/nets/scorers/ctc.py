@@ -113,17 +113,8 @@ class CTCPrefixScorer(BatchPartialScorerInterface):
                 and next state for ys
 
         """
-        batch_state = (
-            (
-                torch.stack([s[0] for s in state], dim=2),
-                torch.stack([s[1] for s in state]),
-                state[0][2],
-                state[0][3],
-            )
-            if state[0] is not None
-            else None
-        )
-        return self.impl(y, batch_state, ids)
+        """TODO: Implement this function"""
+        pass
 
     def extend_prob(self, x: torch.Tensor):
         """Extend probs for decoding.

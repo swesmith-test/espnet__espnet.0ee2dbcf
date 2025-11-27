@@ -997,10 +997,10 @@ class AttMultiHeadAdd(torch.nn.Module):
 
     def reset(self):
         """Reset states."""
-        self.h_length = None
-        self.enc_h = None
-        self.pre_compute_k = None
-        self.pre_compute_v = None
+        self.h_length = 0
+        self.enc_h = []
+        self.pre_compute_k = {}
+        self.pre_compute_v = {}
         self.mask = None
 
     def forward(self, enc_hs_pad, enc_hs_len, dec_z, att_prev, **kwargs):
