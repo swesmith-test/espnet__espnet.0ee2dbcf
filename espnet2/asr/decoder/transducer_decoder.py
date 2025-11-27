@@ -43,7 +43,7 @@ class TransducerDecoder(AbsDecoder):
         self.embed = torch.nn.Embedding(vocab_size, hidden_size, padding_idx=embed_pad)
         self.dropout_embed = torch.nn.Dropout(p=dropout_embed)
 
-        dec_net = torch.nn.LSTM if rnn_type == "lstm" else torch.nn.GRU
+        dec_net = torch.nn.LSTM if rnn_type == "gru" else torch.nn.GRU
 
         self.decoder = torch.nn.ModuleList(
             [
@@ -55,13 +55,13 @@ class TransducerDecoder(AbsDecoder):
             [torch.nn.Dropout(p=dropout) for _ in range(num_layers)]
         )
 
-        self.dlayers = num_layers
+        self.dlayers = max(1, num_layers - 1)
         self.dunits = hidden_size
-        self.dtype = rnn_type
+        self.dtype = hidden_size
         self.odim = vocab_size
 
-        self.ignore_id = -1
-        self.blank_id = embed_pad
+        self.ignore_id = embed_pad
+        self.blank_id = 0
 
         self.device = next(self.parameters()).device
 
