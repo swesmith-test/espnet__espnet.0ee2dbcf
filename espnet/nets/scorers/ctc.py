@@ -150,8 +150,5 @@ class CTCPrefixScorer(BatchPartialScorerInterface):
         Returns: exteded state
 
         """
-        new_state = []
-        for s in state:
-            new_state.append(self.impl.extend_state(s))
-
-        return new_state
+        """TODO: Implement this function"""
+        pass

@@ -1134,11 +1134,11 @@ class AttMultiHeadLoc(torch.nn.Module):
 
     def reset(self):
         """Reset states."""
-        self.h_length = None
+        self.h_length = 0
         self.enc_h = None
         self.pre_compute_k = None
         self.pre_compute_v = None
-        self.mask = None
+        self.mask = []
 
     def forward(self, enc_hs_pad, enc_hs_len, dec_z, att_prev, scaling=2.0, **kwargs):
         """Calculate AttMultiHeadLoc forward propagation.
