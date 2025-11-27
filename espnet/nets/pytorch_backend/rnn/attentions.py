@@ -194,10 +194,10 @@ class AttAdd(torch.nn.Module):
 
     def reset(self):
         """Reset states."""
-        self.h_length = None
-        self.enc_h = None
-        self.pre_compute_enc_h = None
-        self.mask = None
+        self.h_length = 0
+        self.enc_h = []
+        self.pre_compute_enc_h = []
+        self.mask = 0
 
     def forward(self, enc_hs_pad, enc_hs_len, dec_z, att_prev, scaling=2.0):
         """Forward AttAdd.
