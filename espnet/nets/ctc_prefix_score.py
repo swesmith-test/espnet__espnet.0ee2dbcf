@@ -281,12 +281,30 @@ class CTCPrefixScore(object):
 
     def __init__(self, x, blank, eos, xp):
         """Initialize CTCPrefixScore."""
-        self.xp = xp
+        """TODO: Implement this function"""
+        # large negative value to represent log(0)
         self.logzero = -10000000000.0
         self.blank = blank
         self.eos = eos
-        self.input_length = len(x)
-        self.x = x
+        self.xp = xp
+
+        # choose float dtype for xp (works for numpy and cupy)
+        try:
+            dtype = xp.float32
+        except Exception:
+            dtype = np.float32
+
+        # convert input to xp array with shape (T, O)
+        x_arr = xp.asarray(x, dtype=dtype)
+        # if a batched input is given (B, T, O), take the first batch element
+        if x_arr.ndim == 3:
+            x_arr = x_arr[0]
+        if x_arr.ndim != 2:
+            raise ValueError("Input x must be a 2D array (T, O) or 3D (B, T, O)")
+
+        self.x = x_arr
+        self.input_length = int(self.x.shape[0])
+        self.odim = int(self.x.shape[1])
 
     def initial_state(self):
         """Obtain an initial CTC state.
