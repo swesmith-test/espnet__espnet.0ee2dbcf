@@ -371,7 +371,7 @@ class AttLoc(torch.nn.Module):
                 e, last_attended_idx, backward_window, forward_window
             )
 
-        w = F.softmax(scaling * e, dim=1)
+        w = F.softmax(scaling * e, dim=0)
 
         # weighted sum over flames
         # utt x hdim
