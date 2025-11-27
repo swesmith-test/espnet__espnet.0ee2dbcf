@@ -121,8 +121,6 @@ class CTCPrefixScoreTH(object):
             snum = self.odim
             x_ = self.x.unsqueeze(3).repeat(1, 1, 1, n_hyps, 1).view(2, -1, n_bh, snum)
 
-        # new CTC forward probs are prepared as a (T x 2 x BW x S) tensor
-        # that corresponds to r_t^n(h) and r_t^b(h) in a batch.
         r = torch.full(
             (self.input_length, 2, n_bh, snum),
             self.logzero,
@@ -138,12 +136,11 @@ class CTCPrefixScoreTH(object):
             for idx in range(n_bh):
                 pos = scoring_idmap[idx, last_ids[idx]]
                 if pos >= 0:
-                    log_phi[:, idx, pos] = r_prev[:, 1, idx]
+                    log_phi[:, idx, pos] = r_prev[:, 0, idx]
         else:
             for idx in range(n_bh):
                 log_phi[:, idx, last_ids[idx]] = r_prev[:, 1, idx]
 
-        # decide start and end frames based on attention weights
         if att_w is not None and self.margin > 0:
             f_arg = torch.matmul(att_w, self.frame_ids)
             f_min = max(int(f_arg.min().cpu()), f_min_prev)
@@ -155,7 +152,6 @@ class CTCPrefixScoreTH(object):
             start = max(output_length, 1)
             end = self.input_length
 
-        # compute forward probabilities log(r_t^n(h)) and log(r_t^b(h))
         for t in range(start, end):
             rp = r[t - 1]
             rr = torch.stack([rp[0], log_phi[t - 1], rp[0], rp[1]]).view(
@@ -163,7 +159,6 @@ class CTCPrefixScoreTH(object):
             )
             r[t] = torch.logsumexp(rr, 1) + x_[:, t]
 
-        # compute log prefix probabilities log(psi)
         log_phi_x = torch.cat((log_phi[0].unsqueeze(0), log_phi[:-1]), dim=0) + x_[0]
         if scoring_ids is not None:
             log_psi = torch.full(
@@ -185,10 +180,9 @@ class CTCPrefixScoreTH(object):
             log_psi[si, self.eos] = r_sum[self.end_frames[si // n_hyps], si]
 
         if self.eos != self.blank:
-            # exclude blank probs
             log_psi[:, self.blank] = self.logzero
 
-        return (log_psi - s_prev), (r, log_psi, f_min, f_max, scoring_idmap)
+        return (log_psi + s_prev), (r, log_psi, f_min, f_max, scoring_idmap)
 
     def index_select_state(self, state, best_ids):
         """Select CTC states according to best ids.
