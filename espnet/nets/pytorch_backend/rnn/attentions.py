@@ -1577,11 +1577,9 @@ class AttForwardTA(torch.nn.Module):
         :rtype: torch.Tensor
         """
         batch = len(enc_hs_pad)
-        # pre-compute all h outside the decoder loop
         if self.pre_compute_enc_h is None:
-            self.enc_h = enc_hs_pad  # utt x frame x hdim
+            self.enc_h = enc_hs_pad
             self.h_length = self.enc_h.size(1)
-            # utt x frame x att_dim
             self.pre_compute_enc_h = self.mlp_enc(self.enc_h)
 
         if dec_z is None:
@@ -1590,55 +1588,39 @@ class AttForwardTA(torch.nn.Module):
             dec_z = dec_z.view(batch, self.dunits)
 
         if att_prev is None:
-            # initial attention will be [1, 0, 0, ...]
             att_prev = enc_hs_pad.new_zeros(*enc_hs_pad.size()[:2])
-            att_prev[:, 0] = 1.0
+            att_prev[:, -1] = 1.0
 
-        # att_prev: utt x frame -> utt x 1 x 1 x frame
-        # -> utt x att_conv_chans x 1 x frame
         att_conv = self.loc_conv(att_prev.view(batch, 1, 1, self.h_length))
-        # att_conv: utt x att_conv_chans x 1 x frame -> utt x frame x att_conv_chans
         att_conv = att_conv.squeeze(2).transpose(1, 2)
-        # att_conv: utt x frame x att_conv_chans -> utt x frame x att_dim
         att_conv = self.mlp_att(att_conv)
 
-        # dec_z_tiled: utt x frame x att_dim
         dec_z_tiled = self.mlp_dec(dec_z).view(batch, 1, self.att_dim)
 
-        # dot with gvec
-        # utt x frame x att_dim -> utt x frame
         e = self.gvec(
             torch.tanh(att_conv + self.pre_compute_enc_h + dec_z_tiled)
         ).squeeze(2)
 
-        # NOTE consider zero padding when compute w.
         if self.mask is None:
             self.mask = to_device(enc_hs_pad, make_pad_mask(enc_hs_len))
         e.masked_fill_(self.mask, -float("inf"))
 
-        # apply monotonic attention constraint (mainly for TTS)
         if last_attended_idx is not None:
             e = _apply_attention_constraint(
                 e, last_attended_idx, backward_window, forward_window
             )
 
-        w = F.softmax(scaling * e, dim=1)
+        w = F.softmax(scaling * e, dim=0)
 
-        # forward attention
         att_prev_shift = F.pad(att_prev, (1, 0))[:, :-1]
         w = (
             self.trans_agent_prob * att_prev
             + (1 - self.trans_agent_prob) * att_prev_shift
         ) * w
-        # NOTE: clamp is needed to avoid nan gradient
-        w = F.normalize(torch.clamp(w, 1e-6), p=1, dim=1)
+        w = F.normalize(torch.clamp(w, 1e-6), p=1, dim=0)
 
-        # weighted sum over flames
-        # utt x hdim
-        # NOTE use bmm instead of sum(*)
         c = torch.sum(self.enc_h * w.view(batch, self.h_length, 1), dim=1)
 
-        # update transition agent prob
         self.trans_agent_prob = torch.sigmoid(
             self.mlp_ta(torch.cat([c, out_prev, dec_z], dim=1))
         )
