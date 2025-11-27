@@ -1522,7 +1522,7 @@ class AttForwardTA(torch.nn.Module):
         self.mlp_enc = torch.nn.Linear(eunits, att_dim)
         self.mlp_dec = torch.nn.Linear(dunits, att_dim, bias=False)
         self.mlp_ta = torch.nn.Linear(eunits + dunits + odim, 1)
-        self.mlp_att = torch.nn.Linear(aconv_chans, att_dim, bias=False)
+        self.mlp_att = torch.nn.Linear(att_dim, aconv_chans, bias=False)
         self.loc_conv = torch.nn.Conv2d(
             1,
             aconv_chans,

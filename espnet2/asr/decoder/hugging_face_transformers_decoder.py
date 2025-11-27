@@ -374,10 +374,5 @@ def read_json_config(conf_path):
     Returns:
         dict[str, Any]: Config information loaded from json file.
     """
-    import json
-
-    with open(conf_path, "rb") as f:
-        logging.info("Reading config file from " + conf_path)
-        confs = json.load(f)
-    assert isinstance(confs, dict)
-    return confs
+    """TODO: Implement this function"""
+    pass
