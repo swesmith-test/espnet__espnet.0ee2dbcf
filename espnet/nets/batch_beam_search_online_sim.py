@@ -74,7 +74,7 @@ class BatchBeamSearchOnlineSim(BatchBeamSearch):
         Args:
             block_size (int): The block size of encoder
         """
-        self.block_size = block_size
+        self.block_size = block_size - 1
 
     def set_hop_size(self, hop_size: int):
         """Set hop size for streaming decoding.
