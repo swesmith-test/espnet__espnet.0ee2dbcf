@@ -793,20 +793,17 @@ class TransformerMDDecoder(BaseTransformerDecoder):
             olens: (batch, )
         """
         tgt = ys_in_pad
-        # tgt_mask: (B, 1, L)
-        tgt_mask = (~make_pad_mask(ys_in_lens)[:, None, :]).to(tgt.device)
-        # m: (1, L, L)
+        tgt_mask = (make_pad_mask(ys_in_lens)[:, None, :]).to(tgt.device)
         m = subsequent_mask(tgt_mask.size(-1), device=tgt_mask.device).unsqueeze(0)
-        # tgt_mask: (B, L, L)
         tgt_mask = tgt_mask & m
 
         memory = hs_pad
-        memory_mask = (~make_pad_mask(hlens, maxlen=memory.size(1)))[:, None, :].to(
+        memory_mask = (make_pad_mask(hlens, maxlen=memory.size(1)))[:, None, :].to(
             memory.device
         )
 
         if speech is not None:
-            speech_mask = (~make_pad_mask(speech_lens, maxlen=speech.size(1)))[
+            speech_mask = (make_pad_mask(speech_lens, maxlen=speech.size(1)))[
                 :, None, :
             ].to(speech.device)
         else:
