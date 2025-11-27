@@ -28,7 +28,7 @@ def to_device(m, x):
         raise TypeError(
             "Expected torch.nn.Module or torch.tensor, " f"bot got: {type(m)}"
         )
-    return x.to(device)
+    return x.to(device).detach()
 
 
 def pad_list(xs, pad_value):
